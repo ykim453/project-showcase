@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Shadow Sound</string>
+    <string name="notif_channel_monitor">소리 감지 실행 상태</string>
+    <string name="notif_channel_alert">위험 소리 긴급 알림</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.ScrollStop" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/bg_primary</item>
+        <item name="android:statusBarColor">@color/bg_primary</item>
+        <item name="android:navigationBarColor">@color/bg_primary</item>
+        <item name="colorPrimary">@color/accent_blue</item>
+        <item name="colorSurface">@color/bg_card</item>
+        <item name="colorError">@color/status_danger</item>
+    </style>
+</resources>

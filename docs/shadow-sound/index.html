@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shadow Sound — 위험 소리 감지 앱 시연</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes radarPulse {
+      0% { transform: scale(0.92); opacity: 0.7; }
+      70% { transform: scale(1.22); opacity: 0; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+    @keyframes alertFlash {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 0.32; }
+    }
+    @keyframes alertFlashAmber {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 0.24; }
+    }
+    @keyframes phoneShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+    @keyframes vibBarActive {
+      0%, 100% { opacity: 0.45; transform: scaleY(0.8); }
+      50% { opacity: 1; transform: scaleY(1.15); }
+    }
+    .pulse-ring {
+      animation: radarPulse 2.2s ease-out infinite;
+    }
+    .pulse-ring-fast {
+      animation: radarPulse 0.9s ease-out infinite;
+    }
+    .screen-flash-danger {
+      animation: alertFlash 0.55s ease-in-out infinite;
+    }
+    .screen-flash-warn {
+      animation: alertFlashAmber 0.75s ease-in-out infinite;
+    }
+    .shake-once {
+      animation: phoneShake 0.42s ease-in-out 2;
+    }
+    .vib-beat {
+      animation: vibBarActive 0.5s ease-in-out infinite;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+  <meta name="description" content="사이렌·경보기·유리 파손·고함 실시간 감지 및 진동·화면 플래시 알림 시연" />
+  <meta property="og:title" content="Shadow Sound — 청각장애인 위험 소리 감지 시연" />
+  <meta property="og:description" content="사이렌·경보기·유리 파손·고함 실시간 감지 및 진동·화면 플래시 알림 시연" />
+  <meta property="og:type" content="website" />
+  <style id="standalone-theme">
+    :root {
+      color-scheme: dark;
+      --background: #0B0F17;
+      --card: #141B29;
+      --border: #263147;
+      --foreground: #F3F6FC;
+      --muted-foreground: #93A2BA;
+      --placeholder: #64748B;
+      --primary: #4F8CFF;
+      --primary-foreground: #FFFFFF;
+      --success: #22C55E;
+      --warning: #F59E0B;
+      --error: #EF4444;
+      --chart-1: #60A5FA;
+      --chart-2: #34D399;
+      --chart-3: #FBBF24;
+      --chart-4: #F87171;
+      --chart-5: #A78BFA;
+    }
+    body {
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-0 p-3 sm:p-5">
+  <!-- Visual Screen Flash Overlay (Deaf accessibility visual alert) -->
+  <div id="screenFlashOverlay" class="pointer-events-none fixed inset-0 z-40 hidden"></div>
+
+  <!-- Help Request Fullscreen Card Modal -->
+  <div id="helpCardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[var(--background)]/95 p-4">
+    <div class="w-full max-w-lg rounded-2xl border-2 border-[var(--error)] bg-[var(--card)] p-6 sm:p-8 text-center shadow-2xl space-y-5">
+      <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--error)]/15 text-[var(--error)]">
+        <svg class="h-9 w-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 9v4m0 4h.01" />
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+        </svg>
+      </div>
+      <div class="space-y-2">
+        <p class="text-xs font-semibold tracking-wider text-[var(--error)]">주변 사람에게 보여주세요</p>
+        <h2 class="text-2xl sm:text-3xl font-bold leading-snug text-[var(--foreground)]">
+          청각장애가 있습니다.<br />도움이 필요해요.
+        </h2>
+      </div>
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-1">
+        <p class="text-xs text-[var(--muted-foreground)]">앱이 감지한 위험 소리</p>
+        <p id="helpCardSoundName" class="text-xl font-bold text-[var(--error)]">사이렌 소리</p>
+        <p id="helpCardMeta" class="text-xs text-[var(--muted-foreground)] tabular-nums">감지 시각 · 정확도 · 추정 방향</p>
+      </div>
+      <p class="text-sm sm:text-base text-[var(--foreground)] leading-relaxed">
+        주변에서 어떤 상황인지 알려주시거나,<br />
+        대피가 필요하다면 <strong>문자·손짓</strong>으로 안내해 주세요.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-2 pt-2">
+        <button id="closeHelpCardBtn" class="flex-1 rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+          화면 닫기
+        </button>
+        <button id="copyEmergencyMsgBtn" class="flex-1 rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--card)] transition cursor-pointer">
+          119 문자 신고 문구 복사
+        </button>
+      </div>
+      <p id="copyToast" class="text-xs text-[var(--success)] hidden">문자 신고 문구가 복사되었습니다.</p>
+    </div>
+  </div>
+
+  <!-- Main Wrapper -->
+  <div class="mx-auto max-w-6xl space-y-4">
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--border)]">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12h2m4-6v12m4-9v6m4-11v16m4-10v4m4-2h0" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-[var(--foreground)]">Shadow Sound</h1>
+            <span class="rounded-md bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 text-xs font-medium text-[var(--muted-foreground)]">시연 프로토타입</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">청각장애인을 위한 실시간 위험 소리 감지 · 진동/화면 알림 보조 앱</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="monitorStatusBadge" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-medium text-[var(--success)]">
+          <span class="h-2 w-2 rounded-full bg-[var(--success)]"></span>
+          감지 대기 중 (시뮬레이션)
+        </span>
+        <button id="toggleMonitorBtn" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-medium text-[var(--foreground)] hover:opacity-85 transition cursor-pointer">
+          일시정지
+        </button>
+      </div>
+    </header>
+
+    <!-- 2-Column Responsive Demo Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: App Screen (Main Interactive View) -->
+      <section class="lg:col-span-7 space-y-4">
+        <div id="appShell" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden transition-all">
+          <!-- App Navigation Tabs -->
+          <nav class="flex overflow-x-auto border-b border-[var(--border)] bg-[var(--background)]/40 px-2 pt-2 gap-1 whitespace-nowrap">
+            <button data-tab="monitor" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">
+              감지 모니터
+            </button>
+            <button data-tab="history" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">
+              감지 기록 <span id="historyCountBadge" class="ml-1 rounded-full bg-[var(--card)] border border-[var(--border)] px-1.5 py-0.5 text-xs tabular-nums">0</span>
+            </button>
+            <button data-tab="settings" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">
+              진동·알림 설정
+            </button>
+          </nav>
+
+          <!-- TAB 1: MONITOR -->
+          <div id="tab-monitor" class="p-4 sm:p-5 space-y-4">
+            <!-- Active Alert Banner (shown when danger/notice triggered) -->
+            <div id="activeAlertBanner" class="hidden rounded-xl border-2 p-4 space-y-3 transition-all">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div id="alertIconBox" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"></div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span id="alertSeverityPill" class="rounded-md px-2 py-0.5 text-xs font-bold">긴급</span>
+                      <span id="alertConfidence" class="text-xs font-medium text-[var(--muted-foreground)] tabular-nums">신뢰도 96%</span>
+                      <span id="alertDirection" class="text-xs font-medium text-[var(--muted-foreground)]">방향: 전방 좌측</span>
+                    </div>
+                    <h2 id="alertTitle" class="text-xl font-bold text-[var(--foreground)] mt-0.5">사이렌 감지됨</h2>
+                    <p id="alertDesc" class="text-xs text-[var(--muted-foreground)] mt-0.5">주변 상황을 확인하고 안전을 확보하세요.</p>
+                  </div>
+                </div>
+                <span id="alertDbPeak" class="text-lg font-bold tabular-nums">92 dB</span>
+              </div>
+
+              <!-- Vibration Pattern Visualizer -->
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold text-[var(--foreground)]">작동 중인 진동 패턴</span>
+                  <span id="alertVibLabel" class="text-[var(--muted-foreground)] font-mono">길게-짧게 반복</span>
+                </div>
+                <div id="alertVibTimeline" class="flex items-center gap-1.5 h-8"></div>
+              </div>
+
+              <!-- Alert Actions -->
+              <div class="flex flex-wrap gap-2">
+                <button id="dismissAlertBtn" class="flex-1 min-w-[120px] rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+                  확인 (알림 해제)
+                </button>
+                <button id="openHelpCardBtn" class="flex-1 min-w-[140px] rounded-xl border border-[var(--error)] bg-[var(--background)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--error)] hover:bg-[var(--error)]/10 transition cursor-pointer">
+                  주변에 도움 요청 화면
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Radar + dB Centerpiece -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
+              <div class="sm:col-span-5 flex flex-col items-center justify-center py-2">
+                <div class="relative flex h-36 w-36 items-center justify-center">
+                  <div id="radarRing1" class="pulse-ring absolute inset-0 rounded-full border-2 border-[var(--success)]/40"></div>
+                  <div id="radarRing2" class="pulse-ring absolute inset-4 rounded-full border border-[var(--success)]/30" style="animation-delay:0.8s;"></div>
+                  <!-- Direction Arrow Arc SVG -->
+                  <svg id="directionArcSvg" class="absolute inset-0 h-full w-full transition-transform duration-300" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="54" fill="none" stroke="var(--border)" stroke-width="1" stroke-dasharray="3 4" />
+                    <path id="directionMarker" d="M 52 8 L 60 1 L 68 8 Z" fill="var(--success)" opacity="0.35" />
+                  </svg>
+                  <div id="radarCenter" class="relative z-10 flex h-24 w-24 flex-col items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] shadow-sm">
+                    <span id="liveDbText" class="text-2xl font-bold tabular-nums text-[var(--foreground)]">38</span>
+                    <span class="text-xs text-[var(--muted-foreground)]">dB</span>
+                  </div>
+                </div>
+                <p id="radarStateText" class="mt-2 text-xs font-semibold text-[var(--success)]">평온한 주변 환경</p>
+                <p id="radarDirText" class="text-xs text-[var(--muted-foreground)]">위험 소리 미감지</p>
+              </div>
+
+              <!-- Live Waveform & Spectrum Canvas -->
+              <div class="sm:col-span-7 space-y-2 min-w-0">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold text-[var(--foreground)]">실시간 소리 파형 · 민감도 기준선</span>
+                  <span id="liveFreqText" class="font-mono text-[var(--muted-foreground)] tabular-nums">주요 대역: 240 Hz</span>
+                </div>
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2">
+                  <canvas id="waveformCanvas" class="w-full h-28 block"></canvas>
+                </div>
+                <!-- dB Meter Bar -->
+                <div class="space-y-1">
+                  <div class="flex justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
+                    <span>조용함 (20dB)</span>
+                    <span id="thresholdReadout">감지 기준: 65 dB</span>
+                    <span>매우 큼 (110dB)</span>
+                  </div>
+                  <div class="relative h-2.5 w-full rounded-full bg-[var(--card)] border border-[var(--border)] overflow-hidden">
+                    <div id="dbMeterBar" class="h-full rounded-full transition-all duration-150 bg-[var(--success)]" style="width: 22%"></div>
+                    <div id="dbThresholdMark" class="absolute top-0 bottom-0 w-0.5 bg-[var(--foreground)]" style="left: 50%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sound Classification Status Strip -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-semibold text-[var(--muted-foreground)]">실시간 감지 항목별 확률</h3>
+                <span class="text-xs text-[var(--muted-foreground)]">AI 음향 분류 모델 (시연)</span>
+              </div>
+              <div id="classificationGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: HISTORY -->
+          <div id="tab-history" class="hidden p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5">
+                <button data-hfilter="all" class="hfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer">전체</button>
+                <button data-hfilter="critical" class="hfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer">긴급</button>
+                <button data-hfilter="warning" class="hfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer">주의</button>
+                <button data-hfilter="info" class="hfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer">일상</button>
+              </div>
+              <button id="clearHistoryBtn" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] transition cursor-pointer">기록 비우기</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+                <p class="text-xs text-[var(--muted-foreground)]">누적 감지</p>
+                <p id="statTotal" class="text-xl font-bold tabular-nums mt-0.5">0</p>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+                <p class="text-xs text-[var(--muted-foreground)]">긴급 알림</p>
+                <p id="statCritical" class="text-xl font-bold text-[var(--error)] tabular-nums mt-0.5">0</p>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+                <p class="text-xs text-[var(--muted-foreground)]">최고 음량</p>
+                <p id="statPeak" class="text-xl font-bold tabular-nums mt-0.5">0 dB</p>
+              </div>
+            </div>
+            <div id="historyList" class="space-y-2"></div>
+          </div>
+
+          <!-- TAB 3: SETTINGS -->
+          <div id="tab-settings" class="hidden p-4 sm:p-5 space-y-4">
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">알림 전달 방식</h3>
+              <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                  <p class="text-sm font-medium text-[var(--foreground)]">화면 테두리 플래시 알림</p>
+                  <p class="text-xs text-[var(--muted-foreground)]">위험 소리 감지 시 화면 전체가 색으로 깜빡입니다.</p>
+                </div>
+                <input id="settingFlash" type="checkbox" class="h-4 w-4 accent-[var(--primary)]" checked />
+              </label>
+              <label class="flex items-center justify-between gap-3 cursor-pointer pt-2 border-t border-[var(--border)]">
+                <div>
+                  <p class="text-sm font-medium text-[var(--foreground)]">스마트기기 진동 연동</p>
+                  <p class="text-xs text-[var(--muted-foreground)]">지원되는 모바일 브라우저에서 실제 진동 패턴을 울립니다.</p>
+                </div>
+                <input id="settingVibrate" type="checkbox" class="h-4 w-4 accent-[var(--primary)]" checked />
+              </label>
+              <label class="flex items-center justify-between gap-3 cursor-pointer pt-2 border-t border-[var(--border)]">
+                <div>
+                  <p class="text-sm font-medium text-[var(--foreground)]">진동 강도</p>
+                  <p class="text-xs text-[var(--muted-foreground)]">패턴 펄스 길이를 강도별로 조절합니다.</p>
+                </div>
+                <select id="settingIntensity" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs text-[var(--foreground)]">
+                  <option value="0.7">약하게</option>
+                  <option value="1" selected>보통</option>
+                  <option value="1.35">강하게</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-[var(--foreground)]">소리별 감지 및 진동 패턴 미리보기</h3>
+                <span class="text-xs text-[var(--muted-foreground)]">버튼으로 패턴 테스트</span>
+              </div>
+              <div id="soundSettingsList" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Interactive Demo Control Panel -->
+      <aside class="lg:col-span-5 space-y-4">
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 space-y-4">
+          <div class="space-y-1">
+            <h2 class="text-sm font-bold text-[var(--foreground)]">시연용 소리 감지 트리거</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">아래 버튼을 눌러 각 위험 소리가 감지되었을 때의 화면 알림·진동 패턴·기록 변화를 바로 시연해 보세요.</p>
+          </div>
+
+          <div id="triggerButtons" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2"></div>
+
+          <button id="resetCalmBtn" class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+            평온 상태(기본 대기)로 되돌리기
+          </button>
+
+          <div class="border-t border-[var(--border)] pt-4 space-y-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <label for="sensitivitySlider" class="font-semibold text-[var(--foreground)]">감지 민감도</label>
+                <span id="sensitivityLabel" class="font-mono text-[var(--primary)] tabular-nums">보통 (65 dB)</span>
+              </div>
+              <input id="sensitivitySlider" type="range" min="45" max="85" step="5" value="65" class="w-full accent-[var(--primary)]" />
+              <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+                <span>민감 (45dB)</span>
+                <span>둔감 (85dB)</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-[var(--foreground)]">실제 마이크 연동 (선택)</p>
+                  <p id="micStatusText" class="text-xs text-[var(--muted-foreground)]">현재 시뮬레이션 모드 동작 중</p>
+                </div>
+                <button id="toggleMicBtn" class="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:opacity-85 transition cursor-pointer">
+                  마이크 켜기
+                </button>
+              </div>
+              <label class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs cursor-pointer">
+                <span class="text-[var(--muted-foreground)]">비청각인 시연용 소리 미리듣기 (비프음)</span>
+                <input id="beepPreviewToggle" type="checkbox" class="h-4 w-4 accent-[var(--primary)]" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Accessibility Design Summary Card -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2">
+          <h3 class="text-xs font-bold text-[var(--foreground)]">핵심 안전 보조 설계 포인트</h3>
+          <ul class="space-y-1.5 text-xs text-[var(--muted-foreground)]">
+            <li class="flex gap-2"><span class="text-[var(--primary)] font-bold">•</span><span><strong class="text-[var(--foreground)]">다중 감각 알림:</strong> 소리를 듣지 못해도 색상 플래시 + 진동 패턴 + 아이콘으로 즉시 종류를 구분합니다.</span></li>
+            <li class="flex gap-2"><span class="text-[var(--primary)] font-bold">•</span><span><strong class="text-[var(--foreground)]">고유 진동 리듬:</strong> 사이렌(길게-짧게), 경보기(빠른 3연타), 유리 파손(강한 단타) 등 패턴이 다릅니다.</span></li>
+            <li class="flex gap-2"><span class="text-[var(--primary)] font-bold">•</span><span><strong class="text-[var(--foreground)]">현장 도움 요청 카드:</strong> 위급 시 주변 사람에게 한 번의 터치로 큰 글씨 안내 화면을 보여줍니다.</span></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const SOUND_TYPES = [
+      {
+        id: 'siren',
+        name: '사이렌',
+        subtitle: '구급차 · 소방차 · 경찰차',
+        severity: 'critical',
+        severityLabel: '긴급',
+        baseDb: 92,
+        freq: 1120,
+        pattern: [500, 120, 220, 120, 500, 120, 220],
+        patternDesc: '길게-짧게 파동 반복',
+        bars: [18, 6, 10, 6, 18, 6, 10],
+        desc: '접근하는 긴급 차량 사이렌이 감지되었습니다. 횡단·이동 시 주변을 꼭 확인하세요.',
+        colorToken: '--error',
+        icon: '<svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 18h14"/><path d="M12 2v2m7.07.93-1.41 1.41M4.93 4.93l1.41 1.41M2 12h2m16 0h2"/></svg>'
+      },
+      {
+        id: 'alarm',
+        name: '화재 경보기',
+        subtitle: '비상벨 · 연기 감지기',
+        severity: 'critical',
+        severityLabel: '긴급',
+        baseDb: 98,
+        freq: 2850,
+        pattern: [180, 90, 180, 90, 180, 260, 180, 90, 180, 90, 180],
+        patternDesc: '빠른 3연타 경보 반복',
+        bars: [8, 4, 8, 4, 8, 10, 8, 4, 8, 4, 8],
+        desc: '건물 경보기 또는 화재 비상벨이 울리고 있습니다. 즉시 출구를 확인하고 대피하세요.',
+        colorToken: '--error',
+        icon: '<svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M2 8c0-2.2.7-4.3 2-6m16 0a10 10 0 0 1 2 6"/></svg>'
+      },
+      {
+        id: 'glass',
+        name: '유리 파손',
+        subtitle: '창문 · 거울 · 파열 충격음',
+        severity: 'critical',
+        severityLabel: '긴급',
+        baseDb: 89,
+        freq: 3650,
+        pattern: [650, 110, 320],
+        patternDesc: '강한 단일-이중 충격',
+        bars: [22, 6, 14],
+        desc: '날카로운 유리 깨지는 소리가 감지되었습니다. 파편 및 침입 위험에 주의하세요.',
+        colorToken: '--error',
+        icon: '<svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
+      },
+      {
+        id: 'shout',
+        name: '고함 · 비명',
+        subtitle: '큰 외침 · 위험 요청 음성',
+        severity: 'warning',
+        severityLabel: '주의',
+        baseDb: 81,
+        freq: 940,
+        pattern: [260, 120, 420],
+        patternDesc: '짧게-길게 2연속 주의',
+        bars: [11, 6, 18],
+        desc: '가까운 곳에서 큰 고함이나 비명 소리가 감지되었습니다. 주변 시야를 확보하세요.',
+        colorToken: '--warning',
+        icon: '<svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4m0 3h.01"/></svg>'
+      },
+      {
+        id: 'doorbell',
+        name: '초인종 · 노크',
+        subtitle: '방문자 알림 · 일상 소리',
+        severity: 'info',
+        severityLabel: '일상',
+        baseDb: 68,
+        freq: 620,
+        pattern: [160, 140, 160],
+        patternDesc: '부드러운 2회 안내',
+        bars: [9, 8, 9],
+        desc: '현관문에서 초인종 또는 노크 소리가 감지되었습니다.',
+        colorToken: '--primary',
+        icon: '<svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>'
+      }
+    ];
+
+    const DIRECTIONS = [
+      { label: '전방', deg: 0 },
+      { label: '전방 우측', deg: 45 },
+      { label: '우측', deg: 90 },
+      { label: '후방', deg: 180 },
+      { label: '좌측', deg: 270 },
+      { label: '전방 좌측', deg: 315 }
+    ];
+
+    const STORAGE_KEY = 'shadow_sound_demo_v1';
+
+    function safeLoad() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return null;
+    }
+
+    function safeSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          history: state.history,
+          enabledSounds: state.enabledSounds,
+          sensitivity: state.sensitivity,
+          flashEnabled: state.flashEnabled,
+          vibrateEnabled: state.vibrateEnabled,
+          intensity: state.intensity
+        }));
+      } catch (e) {}
+    }
+
+    function defaultHistory() {
+      const now = Date.now();
+      return [
+        { id: 'h1', soundId: 'siren', db: 91, confidence: 95, direction: '좌측', ts: now - 1000 * 60 * 38 },
+        { id: 'h2', soundId: 'doorbell', db: 69, confidence: 92, direction: '전방', ts: now - 1000 * 60 * 115 },
+        { id: 'h3', soundId: 'shout', db: 79, confidence: 86, direction: '우측', ts: now - 1000 * 60 * 240 }
+      ];
+    }
+
+    const saved = safeLoad();
+    const state = {
+      activeTab: 'monitor',
+      monitoring: true,
+      activeAlert: null,
+      historyFilter: 'all',
+      sensitivity: saved?.sensitivity ?? 65,
+      flashEnabled: saved?.flashEnabled ?? true,
+      vibrateEnabled: saved?.vibrateEnabled ?? true,
+      intensity: saved?.intensity ?? 1,
+      beepPreview: false,
+      micActive: false,
+      micStream: null,
+      audioCtx: null,
+      analyser: null,
+      enabledSounds: saved?.enabledSounds ?? {
+        siren: true, alarm: true, glass: true, shout: true, doorbell: true
+      },
+      history: saved?.history ?? defaultHistory(),
+      currentDb: 38,
+      currentFreq: 240,
+      wavePhase: 0,
+      probs: { siren: 2, alarm: 1, glass: 1, shout: 3, doorbell: 2 }
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function getColorVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#2563eb';
+    }
+
+    function formatTime(ts) {
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function findSound(id) {
+      return SOUND_TYPES.find((s) => s.id === id) || SOUND_TYPES[0];
+    }
+
+    // Audio beep preview (optional for hearing presenters)
+    function playPreviewBeep(sound) {
+      if (!state.beepPreview) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = sound.id === 'glass' ? 'sawtooth' : sound.id === 'siren' ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(sound.id === 'siren' ? 760 : sound.freq * 0.45, now);
+        if (sound.id === 'siren') {
+          osc.frequency.linearRampToValueAtTime(1180, now + 0.35);
+          osc.frequency.linearRampToValueAtTime(760, now + 0.7);
+        }
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.75);
+      } catch (e) {}
+    }
+
+    function triggerVibration(pattern) {
+      if (!state.vibrateEnabled || !navigator.vibrate) return;
+      try {
+        const scaled = pattern.map((ms) => Math.round(ms * state.intensity));
+        navigator.vibrate(scaled);
+      } catch (e) {}
+    }
+
+    function buildVibTimelineHtml(sound, animated = true) {
+      return sound.bars.map((w, idx) => {
+        const isPulse = idx % 2 === 0;
+        const color = isPulse ? `bg-[var(${sound.colorToken})]` : 'bg-[var(--border)]';
+        const hClass = isPulse ? 'h-6' : 'h-1.5';
+        const anim = isPulse && animated ? `vib-beat` : '';
+        const delay = `${idx * 0.08}s`;
+        return `<div class="${color} ${hClass} ${anim} rounded-full transition-all" style="flex: ${w}; animation-delay: ${delay}"></div>`;
+      }).join('');
+    }
+
+    function renderTriggerButtons() {
+      $('triggerButtons').innerHTML = SOUND_TYPES.map((s) => {
+        const badgeColor = s.severity === 'critical'
+          ? 'text-[var(--error)] border-[var(--error)]/40 bg-[var(--error)]/10'
+          : s.severity === 'warning'
+            ? 'text-[var(--warning)] border-[var(--warning)]/40 bg-[var(--warning)]/10'
+            : 'text-[var(--primary)] border-[var(--primary)]/40 bg-[var(--primary)]/10';
+        return `
+          <button data-trigger="${s.id}" class="group flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 text-left hover:border-[var(${s.colorToken})] transition cursor-pointer">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(${s.colorToken})] group-hover:scale-105 transition">
+              ${s.icon}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-sm font-bold text-[var(--foreground)] truncate">${s.name}</span>
+                <span class="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold border ${badgeColor}">${s.severityLabel}</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] truncate">${s.subtitle}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-trigger]').forEach((btn) => {
+        btn.addEventListener('click', () => triggerSoundAlert(btn.dataset.trigger));
+      });
+    }
+
+    function renderClassificationGrid() {
+      $('classificationGrid').innerHTML = SOUND_TYPES.map((s) => {
+        const prob = Math.round(state.probs[s.id] ?? 0);
+        const isHot = state.activeAlert?.soundId === s.id;
+        return `
+          <div class="rounded-xl border ${isHot ? `border-[var(${s.colorToken})]` : 'border-[var(--border)]'} bg-[var(--background)] p-2.5 space-y-1.5 transition">
+            <div class="flex items-center justify-between text-xs gap-1">
+              <span class="font-semibold text-[var(--foreground)] truncate">${s.name}</span>
+              <span class="font-mono tabular-nums ${isHot ? `text-[var(${s.colorToken})] font-bold` : 'text-[var(--muted-foreground)]'}">${prob}%</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-[var(--card)] overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300 bg-[var(${s.colorToken})]" style="width: ${Math.min(100, prob)}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSettings() {
+      $('settingFlash').checked = state.flashEnabled;
+      $('settingVibrate').checked = state.vibrateEnabled;
+      $('settingIntensity').value = String(state.intensity);
+
+      $('soundSettingsList').innerHTML = SOUND_TYPES.map((s) => {
+        const enabled = state.enabledSounds[s.id] !== false;
+        return `
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="text-[var(${s.colorToken})] shrink-0">${s.icon}</div>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-[var(--foreground)]">${s.name} <span class="text-xs font-normal text-[var(--muted-foreground)]">· ${s.patternDesc}</span></p>
+                  <p class="text-xs text-[var(--muted-foreground)] truncate">${s.subtitle}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button data-preview="${s.id}" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] hover:opacity-80 cursor-pointer">
+                  테스트
+                </button>
+                <input type="checkbox" data-enable="${s.id}" ${enabled ? 'checked' : ''} class="h-4 w-4 accent-[var(--primary)] cursor-pointer" />
+              </div>
+            </div>
+            <div class="flex items-center gap-1 h-5 px-1">
+              ${buildVibTimelineHtml(s, false)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-enable]').forEach((el) => {
+        el.addEventListener('change', () => {
+          state.enabledSounds[el.dataset.enable] = el.checked;
+          safeSave();
+        });
+      });
+
+      document.querySelectorAll('[data-preview]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const s = findSound(btn.dataset.preview);
+          triggerVibration(s.pattern);
+          playPreviewBeep(s);
+          $('appShell').classList.remove('shake-once');
+          void $('appShell').offsetWidth;
+          $('appShell').classList.add('shake-once');
+        });
+      });
+    }
+
+    function renderHistory() {
+      const list = state.history.filter((item) => {
+        if (state.historyFilter === 'all') return true;
+        return findSound(item.soundId).severity === state.historyFilter;
+      });
+
+      $('historyCountBadge').textContent = String(state.history.length);
+      $('statTotal').textContent = String(state.history.length);
+      $('statCritical').textContent = String(state.history.filter((i) => findSound(i.soundId).severity === 'critical').length);
+      const peak = state.history.reduce((max, i) => Math.max(max, i.db), 0);
+      $('statPeak').textContent = `${peak} dB`;
+
+      document.querySelectorAll('.hfilter-btn').forEach((btn) => {
+        const active = btn.dataset.hfilter === state.historyFilter;
+        btn.className = `hfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]'
+        }`;
+      });
+
+      if (list.length === 0) {
+        $('historyList').innerHTML = `
+          <div class="rounded-xl border border-dashed border-[var(--border)] p-8 text-center text-xs text-[var(--muted-foreground)]">
+            조건에 맞는 감지 기록이 없습니다.
+          </div>
+        `;
+        return;
+      }
+
+      $('historyList').innerHTML = list.map((item) => {
+        const s = findSound(item.soundId);
+        return `
+          <div class="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(${s.colorToken})]/15 text-[var(${s.colorToken})]">
+              ${s.icon}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-bold text-[var(--foreground)]">${s.name}</span>
+                <span class="rounded px-1.5 py-0.5 text-xs font-semibold bg-[var(${s.colorToken})]/15 text-[var(${s.colorToken})]">${s.severityLabel}</span>
+                <span class="text-xs text-[var(--muted-foreground)]">${item.direction}</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] tabular-nums">${formatTime(item.ts)} · 신뢰도 ${item.confidence}%</p>
+            </div>
+            <span class="shrink-0 text-sm font-bold tabular-nums text-[var(--foreground)]">${item.db} dB</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateTabUI() {
+      ['monitor', 'history', 'settings'].forEach((tab) => {
+        $(`tab-${tab}`).classList.toggle('hidden', state.activeTab !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = `tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer ${
+          active
+            ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--card)]'
+            : 'border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+        }`;
+      });
+    }
+
+    function updateFlashOverlay() {
+      const overlay = $('screenFlashOverlay');
+      overlay.classList.remove('hidden', 'screen-flash-danger', 'screen-flash-warn');
+      if (!state.activeAlert || !state.flashEnabled) {
+        overlay.classList.add('hidden');
+        return;
+      }
+      const s = findSound(state.activeAlert.soundId);
+      if (s.severity === 'critical') {
+        overlay.style.background = `radial-gradient(circle at center, transparent 42%, var(--error) 100%)`;
+        overlay.classList.add('screen-flash-danger');
+      } else if (s.severity === 'warning') {
+        overlay.style.background = `radial-gradient(circle at center, transparent 46%, var(--warning) 100%)`;
+        overlay.classList.add('screen-flash-warn');
+      } else {
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function triggerSoundAlert(soundId) {
+      if (!state.monitoring) {
+        state.monitoring = true;
+        updateMonitorBadge();
+      }
+      const s = findSound(soundId);
+      if (state.enabledSounds[soundId] === false) {
+        $('radarStateText').textContent = `${s.name} 감지 무시됨 (설정에서 꺼짐)`;
+        return;
+      }
+      if (state.activeTab !== 'monitor') {
+        state.activeTab = 'monitor';
+        updateTabUI();
+      }
+
+      const dir = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
+      const db = s.baseDb + Math.floor(Math.random() * 7) - 2;
+      const confidence = 88 + Math.floor(Math.random() * 11);
+
+      state.activeAlert = {
+        soundId,
+        db,
+        confidence,
+        direction: dir.label,
+        deg: dir.deg,
+        ts: Date.now()
+      };
+      state.currentDb = db;
+      state.currentFreq = s.freq;
+
+      SOUND_TYPES.forEach((other) => {
+        state.probs[other.id] = other.id === soundId ? confidence : Math.max(1, Math.floor(Math.random() * 7));
+      });
+
+      // Add to history
+      state.history.unshift({
+        id: 'h_' + Date.now(),
+        soundId,
+        db,
+        confidence,
+        direction: dir.label,
+        ts: state.activeAlert.ts
+      });
+      if (state.history.length > 40) state.history.pop();
+      safeSave();
+
+      // Update Alert Banner
+      const banner = $('activeAlertBanner');
+      banner.classList.remove('hidden');
+      banner.style.borderColor = `var(${s.colorToken})`;
+      banner.style.backgroundColor = `color-mix(in srgb, var(${s.colorToken}) 10%, var(--background))`;
+
+      $('alertIconBox').className = `flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(${s.colorToken})]/20 text-[var(${s.colorToken})]`;
+      $('alertIconBox').innerHTML = s.icon;
+      $('alertSeverityPill').className = `rounded-md px-2 py-0.5 text-xs font-bold bg-[var(${s.colorToken})] text-[var(--primary-foreground)]`;
+      $('alertSeverityPill').textContent = s.severityLabel;
+      $('alertConfidence').textContent = `신뢰도 ${confidence}%`;
+      $('alertDirection').textContent = `추정 방향: ${dir.label}`;
+      $('alertTitle').textContent = `${s.name} 감지됨!`;
+      $('alertDesc').textContent = s.desc;
+      $('alertDbPeak').textContent = `${db} dB`;
+      $('alertDbPeak').style.color = `var(${s.colorToken})`;
+      $('alertVibLabel').textContent = s.patternDesc;
+      $('alertVibTimeline').innerHTML = buildVibTimelineHtml(s, true);
+
+      // Update Radar
+      $('radarRing1').className = `pulse-ring-fast absolute inset-0 rounded-full border-2 border-[var(${s.colorToken})]/70`;
+      $('radarRing2').className = `pulse-ring-fast absolute inset-4 rounded-full border border-[var(${s.colorToken})]/50`;
+      $('radarStateText').textContent = `${s.name} (${s.severityLabel}) 감지 중`;
+      $('radarStateText').style.color = `var(${s.colorToken})`;
+      $('radarDirText').textContent = `추정 방향: ${dir.label}`;
+      $('directionArcSvg').style.transform = `rotate(${dir.deg}deg)`;
+      $('directionMarker').setAttribute('fill', `var(${s.colorToken})`);
+      $('directionMarker').setAttribute('opacity', '1');
+
+      // Shake + Flash + Vibrate + Optional Beep
+      $('appShell').classList.remove('shake-once');
+      void $('appShell').offsetWidth;
+      $('appShell').classList.add('shake-once');
+      updateFlashOverlay();
+      triggerVibration(s.pattern);
+      playPreviewBeep(s);
+
+      renderClassificationGrid();
+      renderHistory();
+    }
+
+    function resetCalm() {
+      state.activeAlert = null;
+      state.currentDb = 38;
+      state.currentFreq = 240;
+      SOUND_TYPES.forEach((s) => {
+        state.probs[s.id] = 1 + Math.floor(Math.random() * 4);
+      });
+      $('activeAlertBanner').classList.add('hidden');
+      $('radarRing1').className = 'pulse-ring absolute inset-0 rounded-full border-2 border-[var(--success)]/40';
+      $('radarRing2').className = 'pulse-ring absolute inset-4 rounded-full border border-[var(--success)]/30';
+      $('radarStateText').textContent = state.monitoring ? '평온한 주변 환경' : '감지가 일시정지됨';
+      $('radarStateText').style.color = state.monitoring ? 'var(--success)' : 'var(--muted-foreground)';
+      $('radarDirText').textContent = '위험 소리 미감지';
+      $('directionMarker').setAttribute('fill', 'var(--success)');
+      $('directionMarker').setAttribute('opacity', '0.35');
+      updateFlashOverlay();
+      renderClassificationGrid();
+    }
+
+    function updateMonitorBadge() {
+      const badge = $('monitorStatusBadge');
+      const btn = $('toggleMonitorBtn');
+      if (!state.monitoring) {
+        badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-[var(--muted-foreground)]"></span>일시정지됨`;
+        badge.style.color = 'var(--muted-foreground)';
+        btn.textContent = '감지 재개';
+      } else if (state.micActive) {
+        badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-[var(--primary)]"></span>실시간 마이크 감지 중`;
+        badge.style.color = 'var(--primary)';
+        btn.textContent = '일시정지';
+      } else {
+        badge.innerHTML = `<span class="h-2 w-2 rounded-full bg-[var(--success)]"></span>감지 대기 중 (시뮬레이션)`;
+        badge.style.color = 'var(--success)';
+        btn.textContent = '일시정지';
+      }
+    }
+
+    function updateSensitivityUI() {
+      const val = state.sensitivity;
+      const tier = val <= 50 ? '매우 민감' : val <= 65 ? '보통' : val <= 75 ? '조금 둔감' : '큰 소리만';
+      $('sensitivityLabel').textContent = `${tier} (${val} dB)`;
+      $('thresholdReadout').textContent = `감지 기준: ${val} dB`;
+      const pct = Math.max(0, Math.min(100, ((val - 20) / 90) * 100));
+      $('dbThresholdMark').style.left = `${pct}%`;
+    }
+
+    // Canvas Waveform Renderer
+    const canvas = $('waveformCanvas');
+    const ctx = canvas.getContext('2d');
+    let freqData = null;
+
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawWaveform() {
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      if (!w || !h) return;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const borderCol = getColorVar('--border');
+      const mutedCol = getColorVar('--muted-foreground');
+      const activeSound = state.activeAlert ? findSound(state.activeAlert.soundId) : null;
+      const lineCol = activeSound ? getColorVar(activeSound.colorToken) : (state.monitoring ? getColorVar('--success') : mutedCol);
+
+      // Subtle center guide line
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      // Sensitivity threshold lines (symmetric around center)
+      const normThresh = Math.max(0.15, Math.min(0.92, (state.sensitivity - 25) / 85));
+      const threshY = normThresh * (h * 0.44);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = mutedCol;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2 - threshY);
+      ctx.lineTo(w, h / 2 - threshY);
+      ctx.moveTo(0, h / 2 + threshY);
+      ctx.lineTo(w, h / 2 + threshY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Compute amplitude from mic or simulation
+      let amp = state.monitoring ? 0.14 : 0.03;
+      if (state.micActive && state.analyser && freqData) {
+        state.analyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        let maxVal = 0;
+        let maxIdx = 0;
+        for (let i = 0; i < freqData.length; i++) {
+          sum += freqData[i];
+          if (freqData[i] > maxVal) { maxVal = freqData[i]; maxIdx = i; }
+        }
+        const avg = sum / freqData.length;
+        const estDb = Math.round(28 + (avg / 255) * 80);
+        if (!state.activeAlert) {
+          state.currentDb = estDb;
+          state.currentFreq = Math.round((maxIdx / freqData.length) * 4000);
+        }
+        amp = Math.max(0.06, Math.min(0.95, avg / 120));
+      } else if (activeSound) {
+        amp = 0.62 + 0.25 * Math.sin(state.wavePhase * 4.5);
+        state.currentDb = activeSound.baseDb + Math.round(Math.sin(state.wavePhase * 6) * 3);
+      } else if (state.monitoring) {
+        state.currentDb = 36 + Math.round(Math.sin(state.wavePhase * 1.1) * 3 + Math.cos(state.wavePhase * 2.3) * 2);
+      }
+
+      // Draw wave
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = activeSound ? 2.6 : 1.9;
+      ctx.beginPath();
+      const samples = 96;
+      const freqMult = activeSound ? (activeSound.id === 'glass' ? 19 : activeSound.id === 'alarm' ? 15 : 9) : 5;
+      for (let i = 0; i <= samples; i++) {
+        const x = (i / samples) * w;
+        const t = i / samples;
+        const env = Math.sin(t * Math.PI);
+        let yOffset = Math.sin(t * freqMult * Math.PI + state.wavePhase * 5) * amp * (h * 0.44) * env;
+        if (activeSound?.id === 'glass') {
+          yOffset += Math.sin(t * 43 + state.wavePhase * 12) * amp * (h * 0.18) * env;
+        }
+        const y = h / 2 + yOffset;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Update dB & meter readouts
+      $('liveDbText').textContent = String(state.currentDb);
+      $('liveFreqText').textContent = `주요 대역: ${state.currentFreq} Hz`;
+      const dbPct = Math.max(4, Math.min(100, ((state.currentDb - 20) / 90) * 100));
+      const bar = $('dbMeterBar');
+      bar.style.width = `${dbPct}%`;
+      bar.style.backgroundColor = lineCol;
+
+      state.wavePhase += state.monitoring ? 0.045 : 0.008;
+      requestAnimationFrame(drawWaveform);
+    }
+
+    // Mic Toggle
+    async function toggleMic() {
+      if (state.micActive) {
+        if (state.micStream) state.micStream.getTracks().forEach((t) => t.stop());
+        state.micStream = null;
+        state.micActive = false;
+        $('micStatusText').textContent = '현재 시뮬레이션 모드 동작 중';
+        $('toggleMicBtn').textContent = '마이크 켜기';
+        updateMonitorBadge();
+        return;
+      }
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported');
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.micStream = stream;
+        state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = state.audioCtx.createMediaStreamSource(stream);
+        state.analyser = state.audioCtx.createAnalyser();
+        state.analyser.fftSize = 256;
+        src.connect(state.analyser);
+        freqData = new Uint8Array(state.analyser.frequencyBinCount);
+        state.micActive = true;
+        $('micStatusText').textContent = '실제 마이크 입력 분석 중';
+        $('toggleMicBtn').textContent = '마이크 끄기';
+        updateMonitorBadge();
+      } catch (e) {
+        $('micStatusText').textContent = '마이크 권한이 없거나 지원되지 않아 시뮬레이션으로 유지됩니다.';
+      }
+    }
+
+    // Wire events
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        updateTabUI();
+      });
+    });
+
+    document.querySelectorAll('.hfilter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.historyFilter = btn.dataset.hfilter;
+        renderHistory();
+      });
+    });
+
+    $('dismissAlertBtn').addEventListener('click', resetCalm);
+    $('resetCalmBtn').addEventListener('click', resetCalm);
+
+    $('toggleMonitorBtn').addEventListener('click', () => {
+      state.monitoring = !state.monitoring;
+      if (!state.monitoring) resetCalm();
+      updateMonitorBadge();
+    });
+
+    $('sensitivitySlider').addEventListener('input', (e) => {
+      state.sensitivity = Number(e.target.value);
+      updateSensitivityUI();
+      safeSave();
+    });
+
+    $('settingFlash').addEventListener('change', (e) => {
+      state.flashEnabled = e.target.checked;
+      updateFlashOverlay();
+      safeSave();
+    });
+    $('settingVibrate').addEventListener('change', (e) => {
+      state.vibrateEnabled = e.target.checked;
+      safeSave();
+    });
+    $('settingIntensity').addEventListener('change', (e) => {
+      state.intensity = Number(e.target.value);
+      safeSave();
+    });
+    $('beepPreviewToggle').addEventListener('change', (e) => {
+      state.beepPreview = e.target.checked;
+    });
+    $('toggleMicBtn').addEventListener('click', toggleMic);
+
+    $('clearHistoryBtn').addEventListener('click', () => {
+      state.history = [];
+      safeSave();
+      renderHistory();
+    });
+
+    $('openHelpCardBtn').addEventListener('click', () => {
+      if (state.activeAlert) {
+        const s = findSound(state.activeAlert.soundId);
+        $('helpCardSoundName').textContent = `${s.name} (${s.severityLabel})`;
+        $('helpCardMeta').textContent = `${formatTime(state.activeAlert.ts)} · 신뢰도 ${state.activeAlert.confidence}% · 추정 방향 ${state.activeAlert.direction}`;
+      }
+      $('copyToast').classList.add('hidden');
+      $('helpCardModal').classList.remove('hidden');
+      $('helpCardModal').classList.add('flex');
+    });
+
+    $('closeHelpCardBtn').addEventListener('click', () => {
+      $('helpCardModal').classList.add('hidden');
+      $('helpCardModal').classList.remove('flex');
+    });
+
+    $('copyEmergencyMsgBtn').addEventListener('click', async () => {
+      const soundName = state.activeAlert ? findSound(state.activeAlert.soundId).name : '위험 소리';
+      const msg = `[119 문자신고] 저는 청각장애인입니다. 현재 위치에서 '${soundName}' 소리가 감지되어 도움이 필요합니다. 전화 대신 문자로 연락해 주세요.`;
+      try {
+        await navigator.clipboard.writeText(msg);
+      } catch (e) {}
+      $('copyToast').classList.remove('hidden');
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('themechange', resizeCanvas);
+
+    // Init
+    $('sensitivitySlider').value = String(state.sensitivity);
+    updateTabUI();
+    updateMonitorBadge();
+    updateSensitivityUI();
+    renderTriggerButtons();
+    renderClassificationGrid();
+    renderSettings();
+    renderHistory();
+    resizeCanvas();
+    requestAnimationFrame(drawWaveform);
+  </script>
+</body>
+</html>

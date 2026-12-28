@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">ScrollStop</string>
+    <string name="notif_channel_vpn">VPN 보호 상태</string>
+    <string name="notif_channel_blocked">SNS 차단 알림</string>
+</resources>

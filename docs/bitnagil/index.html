@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>빛나길 — 은둔·고립 청년 일상 회복 앱 시연</title>
+  <meta name="description" content="은둔·고립 청년의 작은 일상 회복과 성취감을 돕는 빛나길 웹 시연 서비스" />
+  <meta property="og:title" content="빛나길 — 작은 일상 회복과 성취 배지" />
+  <meta property="og:description" content="오늘 하루, 작은 빛 하나면 충분해요. 일일 미션, 활동 기록, 성취 배지, 마음 진정 호흡을 체험해 보세요." />
+  <meta property="og:type" content="website" />
+  <style id="standalone-theme">
+    :root {
+      color-scheme: light;
+      --background: #FBF8F3;
+      --card: #FFFFFF;
+      --border: #E8E0D5;
+      --foreground: #2A2520;
+      --muted-foreground: #6E655B;
+      --placeholder: #9C9286;
+      --primary: #3E6B5C;
+      --primary-foreground: #FFFFFF;
+      --success: #2F855A;
+      --error: #C53030;
+      --chart-1: #5B8FB9;
+      --chart-2: #4A9E8F;
+      --chart-3: #D99B26;
+      --chart-4: #C96A7A;
+      --chart-5: #7A72B8;
+    }
+    html.dark {
+      color-scheme: dark;
+      --background: #14171A;
+      --card: #1D2227;
+      --border: #2D353E;
+      --foreground: #F2EFE9;
+      --muted-foreground: #A6B0BA;
+      --placeholder: #737E88;
+      --primary: #63B097;
+      --primary-foreground: #0E1714;
+      --success: #48BB78;
+      --error: #F56565;
+      --chart-1: #6FA8DC;
+      --chart-2: #5CC4B2;
+      --chart-3: #F0B647;
+      --chart-4: #E07A8B;
+      --chart-5: #9E95E0;
+    }
+    body {
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+  </style>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes softGlow {
+      0%, 100% { transform: scale(1); opacity: 0.72; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(10px); }
+      15% { opacity: 1; transform: translateY(0); }
+      85% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-6px); }
+    }
+    .stone-glow {
+      animation: softGlow 2.8s ease-in-out infinite;
+      transform-origin: center;
+    }
+    .toast-anim {
+      animation: floatUp 2.8s ease-in-out forwards;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-0 p-3 sm:p-5">
+  <!-- Gentle Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden rounded-full border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--foreground)] shadow-lg"></div>
+
+  <!-- Mission Complete Reflection Modal -->
+  <div id="completeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[var(--background)]/85 p-4">
+    <div class="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4 shadow-2xl">
+      <div class="space-y-1">
+        <p class="text-xs font-semibold text-[var(--success)]">작은 빛을 하나 켰어요</p>
+        <h3 id="modalMissionTitle" class="text-lg font-bold text-[var(--foreground)]">미션 제목</h3>
+        <p class="text-xs text-[var(--muted-foreground)]">한 줄 메모를 남겨도 좋고, 그냥 완료 버튼을 눌러도 충분해요.</p>
+      </div>
+      <div class="space-y-2">
+        <label for="modalMemo" class="text-xs font-semibold text-[var(--foreground)]">짧은 소감 (선택)</label>
+        <textarea id="modalMemo" rows="2" placeholder="예: 바람이 생각보다 상쾌했어요." class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]"></textarea>
+      </div>
+      <div class="space-y-1.5">
+        <p class="text-xs font-semibold text-[var(--foreground)]">하고 난 기분</p>
+        <div id="modalSatisfaction" class="flex gap-1.5"></div>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button id="cancelCompleteBtn" class="flex-1 rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          취소
+        </button>
+        <button id="confirmCompleteBtn" class="flex-1 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+          빛 조각 받기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Custom Mission Modal -->
+  <div id="addMissionModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[var(--background)]/85 p-4">
+    <div class="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4 shadow-2xl">
+      <div class="space-y-1">
+        <h3 class="text-lg font-bold text-[var(--foreground)]">나만의 작은 미션 추가</h3>
+        <p class="text-xs text-[var(--muted-foreground)]">지금 할 수 있을 만큼 아주 작게 적어도 좋아요.</p>
+      </div>
+      <form id="addMissionForm" class="space-y-3">
+        <div>
+          <label for="newMissionTitle" class="block text-xs font-semibold mb-1">미션 내용</label>
+          <input id="newMissionTitle" required maxlength="40" placeholder="예: 좋아하는 노래 1곡 들으며 기지개 켜기" class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm focus:outline-none focus:border-[var(--primary)]" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="newMissionCategory" class="block text-xs font-semibold mb-1">영역</label>
+            <select id="newMissionCategory" class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs">
+              <option value="self">자기돌봄</option>
+              <option value="daily">아주 작은 발걸음</option>
+              <option value="outside">바깥으로 한 걸음</option>
+              <option value="social">사회기여</option>
+            </select>
+          </div>
+          <div>
+            <label for="newMissionPoints" class="block text-xs font-semibold mb-1">빛 조각</label>
+            <select id="newMissionPoints" class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs">
+              <option value="1">+1 가볍게</option>
+              <option value="2" selected>+2 차근차근</option>
+              <option value="3">+3 용기 내기</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="closeAddMissionBtn" class="flex-1 rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--muted-foreground)] cursor-pointer">
+            닫기
+          </button>
+          <button type="submit" class="flex-1 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+            추가하기
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Badge Detail Modal -->
+  <div id="badgeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[var(--background)]/85 p-4">
+    <div class="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-center space-y-4 shadow-2xl">
+      <div id="badgeModalIcon" class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--background)]"></div>
+      <div class="space-y-1">
+        <p id="badgeModalStatus" class="text-xs font-semibold text-[var(--success)]">획득 완료</p>
+        <h3 id="badgeModalTitle" class="text-xl font-bold text-[var(--foreground)]">배지 이름</h3>
+        <p id="badgeModalDesc" class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed"></p>
+      </div>
+      <div class="space-y-1">
+        <div class="flex justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
+          <span>달성 진행도</span>
+          <span id="badgeModalProgressText">0 / 1</span>
+        </div>
+        <div class="h-2 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+          <div id="badgeModalProgressBar" class="h-full rounded-full bg-[var(--success)] transition-all"></div>
+        </div>
+      </div>
+      <button id="closeBadgeModalBtn" class="w-full rounded-xl bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-[var(--primary-foreground)] cursor-pointer">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="mx-auto max-w-5xl space-y-4">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--chart-3)]/15 text-[var(--chart-3)]">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9 2.12-2.12"/>
+            <circle cx="12" cy="12" r="4"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-[var(--foreground)]">빛나길</h1>
+            <span class="rounded-md bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 text-xs font-medium text-[var(--muted-foreground)]">시연 프로토타입</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">은둔·고립 청년의 작은 일상 회복 · 성취 배지 · 자기돌봄 기록</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <div class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-semibold tabular-nums">
+          <span class="h-2 w-2 rounded-full bg-[var(--chart-3)]"></span>
+          <span>빛 조각 <strong id="headerLightPoints" class="text-[var(--foreground)]">0</strong>개</span>
+        </div>
+        <div class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-semibold tabular-nums">
+          <span>배지 <strong id="headerBadgeCount" class="text-[var(--foreground)]">0</strong>/8</span>
+        </div>
+        <button id="themeToggleBtn" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          다크 모드
+        </button>
+        <button id="resetDemoBtn" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          초기화
+        </button>
+      </div>
+    </header>
+
+    <!-- Main App Card -->
+    <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+      <!-- Tabs -->
+      <nav class="flex overflow-x-auto border-b border-[var(--border)] bg-[var(--background)]/40 px-2 pt-2 gap-1 whitespace-nowrap">
+        <button data-tab="today" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">오늘의 길</button>
+        <button data-tab="journal" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">활동 기록</button>
+        <button data-tab="badges" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">성취 배지</button>
+        <button data-tab="support" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">쉼 · 연결</button>
+      </nav>
+
+      <!-- TAB 1: TODAY -->
+      <section id="tab-today" class="p-4 sm:p-6 space-y-5">
+        <!-- Gentle Greeting + Mood Check-in -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 sm:p-5 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-1">
+                <p id="todayGreetingTag" class="text-xs font-semibold text-[var(--success)]">나만의 속도로 괜찮아요</p>
+                <h2 class="text-lg sm:text-xl font-bold text-[var(--foreground)]">오늘 하루, 작은 빛 하나면 충분해요</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">실패해도, 쉬어가도 연속 기록이 끊기지 않는 따뜻한 공간이에요.</p>
+              </div>
+            </div>
+            <!-- SVG Stepping Stone Light Path -->
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-semibold text-[var(--foreground)]">나의 빛나길 디딤돌</span>
+                <span id="pathStageLabel" class="text-[var(--muted-foreground)] tabular-nums">7개 중 0개 밝힘</span>
+              </div>
+              <svg id="lightPathSvg" viewBox="0 0 560 96" class="w-full h-24 overflow-visible"></svg>
+            </div>
+          </div>
+
+          <!-- Mood Check-in Card -->
+          <div class="md:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 sm:p-5 flex flex-col justify-between gap-3">
+            <div class="space-y-1">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">지금 마음의 날씨는 어때요?</h3>
+              <p id="moodFeedbackText" class="text-xs text-[var(--muted-foreground)]">지금 느끼는 마음을 가볍게 골라보세요.</p>
+            </div>
+            <div id="moodButtons" class="grid grid-cols-5 gap-1.5"></div>
+            <div class="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs">
+              <span class="text-[var(--muted-foreground)]">오늘 완료한 미션</span>
+              <span id="todayDoneCount" class="font-bold text-[var(--foreground)] tabular-nums">0 / 7개</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Missions Header & Filters -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-1.5">
+              <button data-mfilter="all" class="mfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer">전체</button>
+              <button data-mfilter="self" class="mfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer">자기돌봄</button>
+              <button data-mfilter="daily" class="mfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer">아주 작은 발걸음</button>
+              <button data-mfilter="outside" class="mfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer">바깥으로 한 걸음</button>
+              <button data-mfilter="social" class="mfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer">사회기여</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="restTodayBtn" class="rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+                오늘은 쉬어가기
+              </button>
+              <button id="openAddMissionBtn" class="rounded-xl bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+                + 나만의 미션
+              </button>
+            </div>
+          </div>
+
+          <div id="missionList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: JOURNAL & ACTIVITY LOG -->
+      <section id="tab-journal" class="hidden p-4 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Self-care & Social Contribution Balance Chart -->
+          <div class="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">자기돌봄 · 사회기여 균형</h3>
+              <span id="journalTotalLogs" class="text-xs text-[var(--muted-foreground)] tabular-nums">총 0건</span>
+            </div>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 flex items-center justify-center">
+              <canvas id="balanceCanvas" class="w-full h-44 block"></canvas>
+            </div>
+            <div id="balanceLegend" class="grid grid-cols-2 gap-2 text-xs"></div>
+          </div>
+
+          <!-- New Self-Record Form -->
+          <div class="lg:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">자유 활동 · 돌봄 기록 남기기</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">미션 목록에 없던 자기돌봄이나 작은 사회기여도 모두 기록할 수 있어요.</p>
+            <form id="journalForm" class="space-y-3">
+              <div class="flex flex-wrap gap-1.5">
+                <label class="cursor-pointer">
+                  <input type="radio" name="jType" value="self" class="peer sr-only" checked />
+                  <span class="inline-block rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] peer-checked:border-[var(--primary)] peer-checked:text-[var(--primary)]">자기돌봄</span>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="jType" value="social" class="peer sr-only" />
+                  <span class="inline-block rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] peer-checked:border-[var(--primary)] peer-checked:text-[var(--primary)]">사회기여</span>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="jType" value="outside" class="peer sr-only" />
+                  <span class="inline-block rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] peer-checked:border-[var(--primary)] peer-checked:text-[var(--primary)]">바깥활동</span>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="jType" value="daily" class="peer sr-only" />
+                  <span class="inline-block rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] peer-checked:border-[var(--primary)] peer-checked:text-[var(--primary)]">감정·일상</span>
+                </label>
+              </div>
+              <input id="jTitle" required maxlength="50" placeholder="무엇을 했나요? (예: 동네 길고양이에게 물 주기, 따뜻한 차 마시기)" class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:border-[var(--primary)]" />
+              <textarea id="jNote" rows="2" placeholder="짧은 느낌이나 나에게 해주고 싶은 말을 적어보세요 (선택)" class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:border-[var(--primary)]"></textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs text-[var(--muted-foreground)]">기록하면 빛 조각 +1이 함께 쌓여요.</span>
+                <button type="submit" class="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs sm:text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+                  기록 저장하기
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- 7-Day Gentle Rhythm Strip -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">최근 7일 빛 기록</h3>
+            <span class="text-xs text-[var(--muted-foreground)]">빈 칸은 쉬어간 날이에요</span>
+          </div>
+          <div id="weekStrip" class="grid grid-cols-7 gap-2 text-center"></div>
+        </div>
+
+        <!-- Activity Timeline -->
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">활동 기록 타임라인</h3>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-jfilter="all" class="jfilter-btn rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer">전체</button>
+              <button data-jfilter="self" class="jfilter-btn rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer">자기돌봄</button>
+              <button data-jfilter="social" class="jfilter-btn rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer">사회기여</button>
+              <button data-jfilter="outside" class="jfilter-btn rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer">바깥활동</button>
+              <button data-jfilter="daily" class="jfilter-btn rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer">일상</button>
+            </div>
+          </div>
+          <div id="journalList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: BADGES -->
+      <section id="tab-badges" class="hidden p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">성취 배지 모음</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">작은 행동들이 모여 나만의 빛을 만들어요. 배지를 눌러 조건을 확인해 보세요.</p>
+          </div>
+          <span id="badgeSummaryPill" class="rounded-full border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs font-semibold tabular-nums">0 / 8 달성</span>
+        </div>
+        <div id="badgeGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      </section>
+
+      <!-- TAB 4: SUPPORT & BREATHING -->
+      <section id="tab-support" class="hidden p-4 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <!-- Interactive Breathing Exercise -->
+          <div class="md:col-span-6 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 flex flex-col items-center text-center space-y-4">
+            <div>
+              <h3 class="text-base font-bold text-[var(--foreground)]">4-4-6 마음 진정 호흡</h3>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">불안하거나 지칠 때, 천천히 원의 크기를 따라 쉬어보세요.</p>
+            </div>
+            <div class="relative flex h-44 w-44 items-center justify-center">
+              <div id="breathCircle" class="h-24 w-24 rounded-full bg-[var(--chart-3)]/20 border-2 border-[var(--chart-3)] transition-all duration-[1000ms] ease-in-out flex items-center justify-center">
+                <span id="breathCount" class="text-2xl font-bold tabular-nums text-[var(--foreground)]">4</span>
+              </div>
+            </div>
+            <p id="breathPhaseText" class="text-sm font-semibold text-[var(--foreground)]">시작 버튼을 눌러 호흡을 맞춰보세요</p>
+            <button id="toggleBreathBtn" class="rounded-xl bg-[var(--primary)] px-5 py-2.5 text-xs sm:text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+              호흡 시작하기
+            </button>
+          </div>
+
+          <!-- Support Resources -->
+          <div class="md:col-span-6 space-y-3">
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">필요할 때 기댈 수 있는 연결</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">혼자 버티지 않아도 괜찮아요. 편한 방식(전화·문자·온라인)으로 천천히 알아볼 수 있습니다.</p>
+              <div class="space-y-2 text-xs">
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-0.5">
+                  <p class="font-bold text-[var(--foreground)]">청년미래센터 (고립·은둔 청년 전담 지원)</p>
+                  <p class="text-[var(--muted-foreground)]">지역별 맞춤 상담, 일상 회복 프로그램 및 자조모임 연계 안내</p>
+                </div>
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-0.5">
+                  <p class="font-bold text-[var(--foreground)]">정신건강 상담전화 · 1577-0199</p>
+                  <p class="text-[var(--muted-foreground)]">24시간 무료 상담 · 마음이 무거운 날 가볍게 이야기 나눌 수 있어요</p>
+                </div>
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-0.5">
+                  <p class="font-bold text-[var(--foreground)]">자살예방 상담전화 · 109 (전화·문자)</p>
+                  <p class="text-[var(--muted-foreground)]">말하기 어려울 때는 문자 상담도 24시간 열려 있습니다</p>
+                </div>
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-0.5">
+                  <p class="font-bold text-[var(--foreground)]">시·군·구 청년센터 &amp; 온라인 커뮤니티</p>
+                  <p class="text-[var(--muted-foreground)]">외출 부담 없는 온라인 독서모임, 소규모 취미 프로그램 탐색</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const CATEGORY_META = {
+      self: { label: '자기돌봄', token: '--chart-2' },
+      daily: { label: '아주 작은 발걸음', token: '--chart-3' },
+      outside: { label: '바깥으로 한 걸음', token: '--success' },
+      social: { label: '사회기여', token: '--primary' }
+    };
+
+    const MOODS = [
+      { id: 'heavy', label: '무거워요', msg: '무거운 하루군요. 오늘은 물 한 잔만 마셔도 정말 잘한 거예요.' },
+      { id: 'tired', label: '지쳐요', msg: '충분히 쉬어갈 자격이 있어요. 가장 쉬운 것 하나만 해볼까요?' },
+      { id: 'calm', label: '평온해요', msg: '잔잔한 마음 상태네요. 이 리듬을 소중히 이어가 봐요.' },
+      { id: 'okay', label: '괜찮아요', msg: '오늘 에너지가 조금 있군요! 작은 미션에 가볍게 도전해 봐요.' },
+      { id: 'bright', label: '반짝여요', msg: '좋은 기운이 느껴져요. 오늘의 반짝임을 기록으로 남겨두세요!' }
+    ];
+
+    const SAT_OPTIONS = ['조금 힘들었어요', '그냥 괜찮았어요', '뿌듯했어요', '마음이 밝아졌어요'];
+
+    const DEFAULT_MISSIONS = [
+      { id: 'm1', title: '아침에 창문 열고 3분 환기하기', category: 'self', points: 1, done: true, custom: false },
+      { id: 'm2', title: '미지근한 물 한 잔 천천히 마시기', category: 'self', points: 1, done: true, custom: false },
+      { id: 'm3', title: '오늘 하늘 사진 한 장 찍어두기', category: 'daily', points: 2, done: false, custom: false },
+      { id: 'm4', title: '이불 정리하고 가벼운 스트레칭 5분', category: 'self', points: 2, done: false, custom: false },
+      { id: 'm5', title: '동네 한 바퀴 10분 산책 다녀오기', category: 'outside', points: 3, done: false, custom: false },
+      { id: 'm6', title: '온라인 글에 따뜻한 응원 댓글 남기기', category: 'social', points: 2, done: false, custom: false },
+      { id: 'm7', title: '분리수거 정리해서 집 밖으로 내놓기', category: 'social', points: 2, done: false, custom: false }
+    ];
+
+    function defaultLogs() {
+      const now = Date.now();
+      const day = 86400000;
+      return [
+        { id: 'l1', type: 'self', title: '미지근한 물 한 잔 천천히 마시기', note: '일어나자마자 마시니 조금 개운했다.', points: 1, satisfaction: '뿌듯했어요', ts: now - 1000 * 60 * 50 },
+        { id: 'l2', type: 'self', title: '아침에 창문 열고 3분 환기하기', note: '서늘한 공기가 들어와서 기분이 나아졌다.', points: 1, satisfaction: '그냥 괜찮았어요', ts: now - 1000 * 60 * 140 },
+        { id: 'l3', type: 'social', title: '익명 응원 게시판에 짧은 댓글 남기기', note: '누군가에게 도움이 됐다고 생각하니 따뜻했다.', points: 2, satisfaction: '마음이 밝아졌어요', ts: now - day * 1 },
+        { id: 'l4', type: 'daily', title: '좋아하는 음악 틀고 책상 위 물건 3개 치우기', note: '조금씩 깨끗해지는 게 보인다.', points: 2, satisfaction: '뿌듯했어요', ts: now - day * 2 },
+        { id: 'l5', type: 'outside', title: '편의점까지 5분 걸어갔다 오기', note: '이어폰 끼고 다녀오니 생각보다 괜찮았다.', points: 3, satisfaction: '마음이 밝아졌어요', ts: now - day * 4 }
+      ];
+    }
+
+    const STORAGE_KEY = 'bitnagil_demo_v1';
+    function safeLoad() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return null;
+    }
+    function safeSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          missions: state.missions,
+          logs: state.logs,
+          mood: state.mood,
+          lightPoints: state.lightPoints,
+          restMode: state.restMode
+        }));
+      } catch (e) {}
+    }
+
+    const saved = safeLoad();
+    const state = {
+      activeTab: 'today',
+      missionFilter: 'all',
+      journalFilter: 'all',
+      missions: saved?.missions ?? structuredClone(DEFAULT_MISSIONS),
+      logs: saved?.logs ?? defaultLogs(),
+      mood: saved?.mood ?? 'calm',
+      lightPoints: saved?.lightPoints ?? 9,
+      restMode: saved?.restMode ?? false,
+      pendingMissionId: null,
+      selectedSat: SAT_OPTIONS[2],
+      breathRunning: false,
+      breathTimer: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function getColorVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#3b82f6';
+    }
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden', 'toast-anim');
+      void t.offsetWidth;
+      t.classList.add('toast-anim');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 2800);
+    }
+
+    function computeBadges() {
+      const totalDone = state.missions.filter((m) => m.done).length;
+      const selfCount = state.logs.filter((l) => l.type === 'self').length;
+      const socialCount = state.logs.filter((l) => l.type === 'social').length;
+      const outsideCount = state.logs.filter((l) => l.type === 'outside').length;
+      const customCount = state.missions.filter((m) => m.custom).length;
+
+      return [
+        { id: 'first', title: '첫 빛 켜기', desc: '첫 번째 작은 미션을 완료했어요. 시작이 가장 큰 용기예요.', cur: Math.min(1, totalDone), target: 1, icon: 'M12 3v3m0 12v3M3 12h3m12 0h3M6.3 6.3l2.1 2.1m7.2 7.2 2.1 2.1m0-11.4-2.1 2.1m-7.2 7.2-2.1 2.1', token: '--chart-3' },
+        { id: 'water', title: '물방울 돌봄이', desc: '나를 위한 자기돌봄 활동을 3회 이상 기록했어요.', cur: Math.min(3, selfCount), target: 3, icon: 'M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z', token: '--chart-2' },
+        { id: 'step', title: '작은 발자국', desc: '총 5개의 일상 미션을 차근차근 완수했어요.', cur: Math.min(5, totalDone), target: 5, icon: 'M5 12h14m-6-6 6 6-6 6', token: '--primary' },
+        { id: 'warm', title: '따뜻한 연결', desc: '사회기여 활동을 1회 이상 실천하고 기록했어요.', cur: Math.min(1, socialCount), target: 1, icon: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z', token: '--chart-4' },
+        { id: 'mood', title: '마음의 날씨', desc: '오늘의 감정 상태를 체크인했어요.', cur: state.mood ? 1 : 0, target: 1, icon: 'M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z', token: '--chart-1' },
+        { id: 'sun', title: '햇살 산책러', desc: '바깥으로 한 걸음 내딛는 활동을 완료했어요.', cur: Math.min(1, outsideCount), target: 1, icon: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5v2m0 16v2M2 12h2m16 0h2', token: '--success' },
+        { id: 'week', title: '빛나는 한 주', desc: '누적 빛 조각 15개를 모았어요!', cur: Math.min(15, state.lightPoints), target: 15, icon: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z', token: '--chart-3' },
+        { id: 'pace', title: '나만의 속도', desc: '직접 나만의 작은 미션을 만들어 보았어요.', cur: Math.min(1, customCount), target: 1, icon: 'M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z', token: '--chart-5' }
+      ];
+    }
+
+    function renderHeaderStats() {
+      const badges = computeBadges();
+      const unlocked = badges.filter((b) => b.cur >= b.target).length;
+      $('headerLightPoints').textContent = String(state.lightPoints);
+      $('headerBadgeCount').textContent = String(unlocked);
+      $('badgeSummaryPill').textContent = `${unlocked} / ${badges.length} 달성`;
+    }
+
+    function renderLightPath() {
+      const total = 7;
+      const litCount = Math.min(total, state.missions.filter((m) => m.done).length);
+      $('pathStageLabel').textContent = `${total}개 중 ${litCount}개 밝힘`;
+      $('todayDoneCount').textContent = `${state.missions.filter((m) => m.done).length} / ${state.missions.length}개`;
+
+      const points = [
+        [45, 68], [125, 42], [205, 64], [285, 34], [365, 60], [445, 38], [520, 56]
+      ];
+      let d = `M ${points[0][0]} ${points[0][1]}`;
+      for (let i = 1; i < points.length; i++) {
+        const cx = (points[i - 1][0] + points[i][0]) / 2;
+        d += ` C ${cx} ${points[i - 1][1]}, ${cx} ${points[i][1]}, ${points[i][0]} ${points[i][1]}`;
+      }
+
+      const stones = points.map(([x, y], idx) => {
+        const isLit = idx < litCount;
+        const fill = isLit ? 'var(--chart-3)' : 'var(--background)';
+        const stroke = isLit ? 'var(--chart-3)' : 'var(--border)';
+        return `
+          <g>
+            ${isLit ? `<circle cx="${x}" cy="${y}" r="20" fill="var(--chart-3)" opacity="0.2" class="stone-glow" style="animation-delay:${idx * 0.25}s" />` : ''}
+            <circle cx="${x}" cy="${y}" r="13" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+            <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="${isLit ? 'var(--primary-foreground)' : 'var(--muted-foreground)'}">${idx + 1}</text>
+          </g>
+        `;
+      }).join('');
+
+      const progressPct = litCount <= 1 ? 0 : (litCount - 1) / (total - 1);
+      $('lightPathSvg').innerHTML = `
+        <path d="${d}" fill="none" stroke="var(--border)" stroke-width="4" stroke-dasharray="6 6" stroke-linecap="round" />
+        <path d="${d}" fill="none" stroke="var(--chart-3)" stroke-width="4" stroke-linecap="round" stroke-dasharray="600" stroke-dashoffset="${Math.round(600 * (1 - progressPct))}" opacity="0.85" />
+        ${stones}
+      `;
+    }
+
+    function renderMoods() {
+      const current = MOODS.find((m) => m.id === state.mood) || MOODS[2];
+      $('moodFeedbackText').textContent = current.msg;
+      $('moodButtons').innerHTML = MOODS.map((m) => {
+        const active = m.id === state.mood;
+        return `
+          <button data-mood="${m.id}" class="flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 text-xs font-semibold transition cursor-pointer ${
+            active
+              ? 'border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]'
+              : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+          }">
+            <span class="h-2.5 w-2.5 rounded-full mb-1.5 ${active ? 'bg-[var(--primary)]' : 'bg-[var(--border)]'}"></span>
+            <span class="whitespace-nowrap">${m.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-mood]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mood = btn.dataset.mood;
+          safeSave();
+          renderMoods();
+          renderHeaderStats();
+          showToast('오늘의 마음 날씨를 기록했어요.');
+        });
+      });
+    }
+
+    function renderMissions() {
+      document.querySelectorAll('.mfilter-btn').forEach((btn) => {
+        const active = btn.dataset.mfilter === state.missionFilter;
+        btn.className = `mfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]'
+        }`;
+      });
+
+      $('todayGreetingTag').textContent = state.restMode ? '오늘은 숨 고르기 날이에요' : '나만의 속도로 괜찮아요';
+      $('restTodayBtn').textContent = state.restMode ? '미션 다시 열기' : '오늘은 쉬어가기';
+
+      if (state.restMode) {
+        $('missionList').innerHTML = `
+          <div class="md:col-span-2 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-8 text-center space-y-2">
+            <p class="text-base font-bold text-[var(--foreground)]">오늘은 쉬어가기로 했어요.</p>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">아무것도 하지 않는 휴식도 일상 회복의 중요한 일부예요.<br />충분히 쉬고 마음이 내킬 때 다시 '미션 다시 열기'를 눌러주세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const items = state.missions.filter((m) => state.missionFilter === 'all' || m.category === state.missionFilter);
+      $('missionList').innerHTML = items.map((m) => {
+        const cat = CATEGORY_META[m.category] || CATEGORY_META.daily;
+        return `
+          <div class="flex items-start justify-between gap-3 rounded-2xl border ${m.done ? 'border-[var(--success)]/45 bg-[var(--success)]/5' : 'border-[var(--border)] bg-[var(--background)]'} p-4 transition">
+            <div class="min-w-0 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="rounded-md px-2 py-0.5 text-xs font-semibold bg-[var(${cat.token})]/15 text-[var(${cat.token})]">${cat.label}</span>
+                <span class="text-xs font-semibold text-[var(--chart-3)] tabular-nums">+${m.points} 빛</span>
+                ${m.custom ? '<span class="rounded-md border border-[var(--border)] px-1.5 py-0.5 text-xs text-[var(--muted-foreground)]">내 미션</span>' : ''}
+              </div>
+              <p class="text-sm font-semibold ${m.done ? 'line-through text-[var(--muted-foreground)]' : 'text-[var(--foreground)]'}">${m.title}</p>
+            </div>
+            <button data-complete="${m.id}" class="shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              m.done
+                ? 'border border-[var(--success)]/40 bg-[var(--card)] text-[var(--success)]'
+                : 'bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90'
+            }">
+              ${m.done ? '완료됨' : '완료하기'}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-complete]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const m = state.missions.find((x) => x.id === btn.dataset.complete);
+          if (!m) return;
+          if (m.done) {
+            m.done = false;
+            state.lightPoints = Math.max(0, state.lightPoints - m.points);
+            safeSave();
+        
+    // Standalone theme toggle
+    const themeKey = "bitnagil_theme";
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      const btn = $("themeToggleBtn");
+      if (btn) btn.textContent = dark ? "라이트 모드" : "다크 모드";
+      window.dispatchEvent(new Event("themechange"));
+    }
+    const savedTheme = (() => { try { return localStorage.getItem(themeKey); } catch (e) { return null; } })();
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(savedTheme ? savedTheme === "dark" : prefersDark);
+    $("themeToggleBtn")?.addEventListener("click", () => {
+      const next = !document.documentElement.classList.contains("dark");
+      try { localStorage.setItem(themeKey, next ? "dark" : "light"); } catch (e) {}
+      applyTheme(next);
+    });
+
+    renderAll();
+            showToast('미션을 다시 진행 중으로 바꿨어요.');
+          } else {
+            openCompleteModal(m);
+          }
+        });
+      });
+    }
+
+    function openCompleteModal(mission) {
+      state.pendingMissionId = mission.id;
+      state.selectedSat = SAT_OPTIONS[2];
+      $('modalMissionTitle').textContent = mission.title;
+      $('modalMemo').value = '';
+      renderSatButtons();
+      $('completeModal').classList.remove('hidden');
+      $('completeModal').classList.add('flex');
+    }
+
+    function renderSatButtons() {
+      $('modalSatisfaction').innerHTML = SAT_OPTIONS.map((label) => {
+        const active = label === state.selectedSat;
+        return `
+          <button type="button" data-sat="${label}" class="flex-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition cursor-pointer ${
+            active
+              ? 'border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]'
+              : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]'
+          }">${label}</button>
+        `;
+      }).join('');
+      document.querySelectorAll('[data-sat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedSat = btn.dataset.sat;
+          renderSatButtons();
+        });
+      });
+    }
+
+    function drawBalanceChart() {
+      const canvas = $('balanceCanvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      const counts = {
+        self: state.logs.filter((l) => l.type === 'self').length,
+        daily: state.logs.filter((l) => l.type === 'daily').length,
+        outside: state.logs.filter((l) => l.type === 'outside').length,
+        social: state.logs.filter((l) => l.type === 'social').length
+      };
+      const total = Math.max(1, Object.values(counts).reduce((a, b) => a + b, 0));
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const radius = Math.min(cx, cy) - 18;
+
+      let start = -Math.PI / 2;
+      Object.entries(CATEGORY_META).forEach(([key, meta]) => {
+        const val = counts[key];
+        if (!val) return;
+        const slice = (val / total) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, start, start + slice);
+        ctx.strokeStyle = getColorVar(meta.token);
+        ctx.lineWidth = 20;
+        ctx.stroke();
+        start += slice;
+      });
+
+      ctx.fillStyle = getColorVar('--foreground');
+      ctx.font = '700 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(state.logs.length), cx, cy + 4);
+      ctx.fillStyle = getColorVar('--muted-foreground');
+      ctx.font = '500 12px sans-serif';
+      ctx.fillText('누적 기록', cx, cy + 21);
+
+      $('balanceLegend').innerHTML = Object.entries(CATEGORY_META).map(([key, meta]) => `
+        <div class="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5">
+          <span class="flex items-center gap-1.5 text-[var(--foreground)]"><span class="h-2.5 w-2.5 rounded-full bg-[var(${meta.token})]"></span>${meta.label}</span>
+          <span class="font-bold tabular-nums text-[var(--muted-foreground)]">${counts[key]}건</span>
+        </div>
+      `).join('');
+    }
+
+    function formatShortDate(ts) {
+      const d = new Date(ts);
+      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function renderJournal() {
+      $('journalTotalLogs').textContent = `총 ${state.logs.length}건`;
+      document.querySelectorAll('.jfilter-btn').forEach((btn) => {
+        const active = btn.dataset.jfilter === state.journalFilter;
+        btn.className = `jfilter-btn rounded-lg px-2.5 py-1 text-xs font-semibold border transition cursor-pointer ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)]'
+        }`;
+      });
+
+      // 7-day strip
+      const dayLabels = ['일', '월', '화', '수', '목', '금', '토'];
+      const now = new Date();
+      let stripHtml = '';
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const sameDay = state.logs.filter((l) => {
+          const ld = new Date(l.ts);
+          return ld.getFullYear() === d.getFullYear() && ld.getMonth() === d.getMonth() && ld.getDate() === d.getDate();
+        });
+        const lit = sameDay.length > 0;
+        stripHtml += `
+          <div class="rounded-xl border ${lit ? 'border-[var(--chart-3)]/50 bg-[var(--chart-3)]/10' : 'border-[var(--border)] bg-[var(--card)]'} py-2.5 px-1 space-y-1">
+            <p class="text-xs text-[var(--muted-foreground)]">${dayLabels[d.getDay()]}</p>
+            <div class="mx-auto h-3 w-3 rounded-full ${lit ? 'bg-[var(--chart-3)]' : 'bg-[var(--border)]'}"></div>
+            <p class="text-xs font-semibold tabular-nums text-[var(--foreground)]">${lit ? sameDay.length : '-'}</p>
+          </div>
+        `;
+      }
+      $('weekStrip').innerHTML = stripHtml;
+
+      const list = state.logs.filter((l) => state.journalFilter === 'all' || l.type === state.journalFilter);
+      if (list.length === 0) {
+        $('journalList').innerHTML = `<div class="rounded-xl border border-dashed border-[var(--border)] p-8 text-center text-xs text-[var(--muted-foreground)]">아직 이 영역의 기록이 없어요.</div>`;
+      } else {
+        $('journalList').innerHTML = list.map((l) => {
+          const meta = CATEGORY_META[l.type] || CATEGORY_META.daily;
+          return `
+            <div class="flex items-start justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5">
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <span class="rounded-md px-2 py-0.5 font-semibold bg-[var(${meta.token})]/15 text-[var(${meta.token})]">${meta.label}</span>
+                  <span class="text-[var(--muted-foreground)] tabular-nums">${formatShortDate(l.ts)}</span>
+                  ${l.satisfaction ? `<span class="text-[var(--foreground)]">· ${l.satisfaction}</span>` : ''}
+                </div>
+                <p class="text-sm font-bold text-[var(--foreground)]">${l.title}</p>
+                ${l.note ? `<p class="text-xs text-[var(--muted-foreground)]">${l.note}</p>` : ''}
+              </div>
+              <button data-dellog="${l.id}" class="shrink-0 text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">삭제</button>
+            </div>
+          `;
+        }).join('');
+        document.querySelectorAll('[data-dellog]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.logs = state.logs.filter((x) => x.id !== btn.dataset.dellog);
+            safeSave();
+        
+    // Standalone theme toggle
+    const themeKey = "bitnagil_theme";
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      const btn = $("themeToggleBtn");
+      if (btn) btn.textContent = dark ? "라이트 모드" : "다크 모드";
+      window.dispatchEvent(new Event("themechange"));
+    }
+    const savedTheme = (() => { try { return localStorage.getItem(themeKey); } catch (e) { return null; } })();
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(savedTheme ? savedTheme === "dark" : prefersDark);
+    $("themeToggleBtn")?.addEventListener("click", () => {
+      const next = !document.documentElement.classList.contains("dark");
+      try { localStorage.setItem(themeKey, next ? "dark" : "light"); } catch (e) {}
+      applyTheme(next);
+    });
+
+    renderAll();
+          });
+        });
+      }
+
+      drawBalanceChart();
+    }
+
+    function renderBadges() {
+      const badges = computeBadges();
+      $('badgeGrid').innerHTML = badges.map((b) => {
+        const unlocked = b.cur >= b.target;
+        const pct = Math.round((b.cur / b.target) * 100);
+        return `
+          <button data-badge="${b.id}" class="rounded-2xl border ${unlocked ? `border-[var(${b.token})]/50 bg-[var(--background)]` : 'border-[var(--border)] bg-[var(--background)]/50 opacity-75'} p-4 text-center space-y-2.5 hover:scale-[1.02] transition cursor-pointer">
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full ${unlocked ? `bg-[var(${b.token})]/15 text-[var(${b.token})]` : 'bg-[var(--card)] text-[var(--muted-foreground)]'} border border-[var(--border)]">
+              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${b.icon}"/></svg>
+            </div>
+            <div class="space-y-0.5">
+              <p class="text-sm font-bold text-[var(--foreground)]">${b.title}</p>
+              <p class="text-xs tabular-nums ${unlocked ? 'text-[var(--success)] font-semibold' : 'text-[var(--muted-foreground)]'}">${unlocked ? '달성 완료' : `${b.cur} / ${b.target}`}</p>
+            </div>
+            <div class="h-1.5 rounded-full bg-[var(--card)] overflow-hidden">
+              <div class="h-full rounded-full bg-[var(${b.token})]" style="width: ${pct}%"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-badge]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const b = badges.find((x) => x.id === btn.dataset.badge);
+          if (!b) return;
+          const unlocked = b.cur >= b.target;
+          $('badgeModalIcon').innerHTML = `<svg class="h-8 w-8 text-[var(${unlocked ? b.token : '--muted-foreground'})]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${b.icon}"/></svg>`;
+          $('badgeModalStatus').textContent = unlocked ? '달성 완료!' : '조금씩 다가가는 중';
+          $('badgeModalStatus').style.color = unlocked ? 'var(--success)' : 'var(--muted-foreground)';
+          $('badgeModalTitle').textContent = b.title;
+          $('badgeModalDesc').textContent = b.desc;
+          $('badgeModalProgressText').textContent = `${b.cur} / ${b.target}`;
+          $('badgeModalProgressBar').style.width = `${Math.round((b.cur / b.target) * 100)}%`;
+          $('badgeModal').classList.remove('hidden');
+          $('badgeModal').classList.add('flex');
+        });
+      });
+    }
+
+    function updateTabs() {
+      ['today', 'journal', 'badges', 'support'].forEach((t) => {
+        $(`tab-${t}`).classList.toggle('hidden', state.activeTab !== t);
+      });
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = `tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer ${
+          active
+            ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--card)]'
+            : 'border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+        }`;
+      });
+      if (state.activeTab === 'journal') requestAnimationFrame(drawBalanceChart);
+    }
+
+    function renderAll() {
+      renderHeaderStats();
+      renderLightPath();
+      renderMoods();
+      renderMissions();
+      renderJournal();
+      renderBadges();
+      updateTabs();
+    }
+
+    // Breathing Exercise (4-4-6)
+    const BREATH_PHASES = [
+      { label: '코로 천천히 들이쉬세요', seconds: 4, scale: 'scale(1.45)' },
+      { label: '편안하게 잠시 머무세요', seconds: 4, scale: 'scale(1.45)' },
+      { label: '입으로 길게 내쉬세요', seconds: 6, scale: 'scale(0.85)' }
+    ];
+    let breathPhaseIdx = 0;
+    let breathSecLeft = 4;
+
+    function stopBreath() {
+      state.breathRunning = false;
+      clearInterval(state.breathTimer);
+      $('breathCircle').style.transform = 'scale(1)';
+      $('breathCount').textContent = '4';
+      $('breathPhaseText').textContent = '시작 버튼을 눌러 호흡을 맞춰보세요';
+      $('toggleBreathBtn').textContent = '호흡 시작하기';
+    }
+
+    function tickBreath() {
+      const p = BREATH_PHASES[breathPhaseIdx];
+      $('breathPhaseText').textContent = p.label;
+      $('breathCount').textContent = String(breathSecLeft);
+      $('breathCircle').style.transform = p.scale;
+      breathSecLeft -= 1;
+      if (breathSecLeft < 1) {
+        breathPhaseIdx = (breathPhaseIdx + 1) % BREATH_PHASES.length;
+        breathSecLeft = BREATH_PHASES[breathPhaseIdx].seconds;
+      }
+    }
+
+    $('toggleBreathBtn').addEventListener('click', () => {
+      if (state.breathRunning) {
+        stopBreath();
+      } else {
+        state.breathRunning = true;
+        breathPhaseIdx = 0;
+        breathSecLeft = BREATH_PHASES[0].seconds;
+        $('toggleBreathBtn').textContent = '멈추기';
+        tickBreath();
+        state.breathTimer = setInterval(tickBreath, 1000);
+      }
+    });
+
+    // Event bindings
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        updateTabs();
+      });
+    });
+
+    document.querySelectorAll('.mfilter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.missionFilter = btn.dataset.mfilter;
+        renderMissions();
+      });
+    });
+
+    document.querySelectorAll('.jfilter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.journalFilter = btn.dataset.jfilter;
+        renderJournal();
+      });
+    });
+
+    $('restTodayBtn').addEventListener('click', () => {
+      state.restMode = !state.restMode;
+      safeSave();
+      renderMissions();
+      showToast(state.restMode ? '오늘 하루는 충분히 쉬어가세요.' : '다시 천천히 시작해 볼까요?');
+    });
+
+    $('cancelCompleteBtn').addEventListener('click', () => {
+      $('completeModal').classList.add('hidden');
+      $('completeModal').classList.remove('flex');
+    });
+
+    $('confirmCompleteBtn').addEventListener('click', () => {
+      const m = state.missions.find((x) => x.id === state.pendingMissionId);
+      if (!m) return;
+      const beforeUnlocked = computeBadges().filter((b) => b.cur >= b.target).length;
+      m.done = true;
+      state.lightPoints += m.points;
+      state.logs.unshift({
+        id: 'l_' + Date.now(),
+        type: m.category,
+        title: m.title,
+        note: $('modalMemo').value.trim(),
+        points: m.points,
+        satisfaction: state.selectedSat,
+        ts: Date.now()
+      });
+      safeSave();
+      $('completeModal').classList.add('hidden');
+      $('completeModal').classList.remove('flex');
+  
+    // Standalone theme toggle
+    const themeKey = "bitnagil_theme";
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      const btn = $("themeToggleBtn");
+      if (btn) btn.textContent = dark ? "라이트 모드" : "다크 모드";
+      window.dispatchEvent(new Event("themechange"));
+    }
+    const savedTheme = (() => { try { return localStorage.getItem(themeKey); } catch (e) { return null; } })();
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(savedTheme ? savedTheme === "dark" : prefersDark);
+    $("themeToggleBtn")?.addEventListener("click", () => {
+      const next = !document.documentElement.classList.contains("dark");
+      try { localStorage.setItem(themeKey, next ? "dark" : "light"); } catch (e) {}
+      applyTheme(next);
+    });
+
+    renderAll();
+      const afterUnlocked = computeBadges().filter((b) => b.cur >= b.target).length;
+      showToast(afterUnlocked > beforeUnlocked
+        ? `빛 조각 +${m.points}! 새 성취 배지를 획득했어요!`
+        : `잘 해냈어요! 빛 조각 +${m.points}개가 켜졌어요.`);
+    });
+
+    $('openAddMissionBtn').addEventListener('click', () => {
+      $('newMissionTitle').value = '';
+      $('addMissionModal').classList.remove('hidden');
+      $('addMissionModal').classList.add('flex');
+    });
+    $('closeAddMissionBtn').addEventListener('click', () => {
+      $('addMissionModal').classList.add('hidden');
+      $('addMissionModal').classList.remove('flex');
+    });
+    $('addMissionForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = $('newMissionTitle').value.trim();
+      if (!title) return;
+      state.missions.unshift({
+        id: 'mc_' + Date.now(),
+        title,
+        category: $('newMissionCategory').value,
+        points: Number($('newMissionPoints').value),
+        done: false,
+        custom: true
+      });
+      state.restMode = false;
+      safeSave();
+      $('addMissionModal').classList.add('hidden');
+      $('addMissionModal').classList.remove('flex');
+  
+    // Standalone theme toggle
+    const themeKey = "bitnagil_theme";
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      const btn = $("themeToggleBtn");
+      if (btn) btn.textContent = dark ? "라이트 모드" : "다크 모드";
+      window.dispatchEvent(new Event("themechange"));
+    }
+    const savedTheme = (() => { try { return localStorage.getItem(themeKey); } catch (e) { return null; } })();
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(savedTheme ? savedTheme === "dark" : prefersDark);
+    $("themeToggleBtn")?.addEventListener("click", () => {
+      const next = !document.documentElement.classList.contains("dark");
+      try { localStorage.setItem(themeKey, next ? "dark" : "light"); } catch (e) {}
+      applyTheme(next);
+    });
+
+    renderAll();
+      showToast('나만의 작은 미션이 추가되었어요!');
+    });
+
+    $('journalForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const type = document.querySelector('input[name="jType"]:checked')?.value || 'self';
+      const title = $('jTitle').value.trim();
+      if (!title) return;
+      state.logs.unshift({
+        id: 'jl_' + Date.now(),
+        type,
+        title,
+        note: $('jNote').value.trim(),
+        points: 1,
+        satisfaction: '직접 기록',
+        ts: Date.now()
+      });
+      state.lightPoints += 1;
+      $('jTitle').value = '';
+      $('jNote').value = '';
+      safeSave();
+  
+    // Standalone theme toggle
+    const themeKey = "bitnagil_theme";
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      const btn = $("themeToggleBtn");
+      if (btn) btn.textContent = dark ? "라이트 모드" : "다크 모드";
+      window.dispatchEvent(new Event("themechange"));
+    }
+    const savedTheme = (() => { try { return localStorage.getItem(themeKey); } catch (e) { return null; } })();
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(savedTheme ? savedTheme === "dark" : prefersDark);
+    $("themeToggleBtn")?.addEventListener("click", () => {
+      const next = !document.documentElement.classList.contains("dark");
+      try { localStorage.setItem(themeKey, next ? "dark" : "light"); } catch (e) {}
+      applyTheme(next);
+    });
+
+    renderAll();
+      showToast('소중한 기록이 저장됐어요. (빛 조각 +1)');
+    });
+
+    $('closeBadgeModalBtn').addEventListener('click', () => {
+      $('badgeModal').classList.add('hidden');
+      $('badgeModal').classList.remove('flex');
+    });
+
+    $('resetDemoBtn').addEventListener('click', () => {
+      state.missions = structuredClone(DEFAULT_MISSIONS);
+      state.logs = defaultLogs();
+      state.mood = 'calm';
+      state.lightPoints = 9;
+      state.restMode = false;
+      safeSave();
+  
+    // Standalone theme toggle
+    const themeKey = "bitnagil_theme";
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      const btn = $("themeToggleBtn");
+      if (btn) btn.textContent = dark ? "라이트 모드" : "다크 모드";
+      window.dispatchEvent(new Event("themechange"));
+    }
+    const savedTheme = (() => { try { return localStorage.getItem(themeKey); } catch (e) { return null; } })();
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(savedTheme ? savedTheme === "dark" : prefersDark);
+    $("themeToggleBtn")?.addEventListener("click", () => {
+      const next = !document.documentElement.classList.contains("dark");
+      try { localStorage.setItem(themeKey, next ? "dark" : "light"); } catch (e) {}
+      applyTheme(next);
+    });
+
+    renderAll();
+      showToast('시연 데이터가 초기화되었습니다.');
+    });
+
+    window.addEventListener('resize', drawBalanceChart);
+    window.addEventListener('themechange', drawBalanceChart);
+
+
+    // Standalone theme toggle
+    const themeKey = "bitnagil_theme";
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle("dark", dark);
+      const btn = $("themeToggleBtn");
+      if (btn) btn.textContent = dark ? "라이트 모드" : "다크 모드";
+      window.dispatchEvent(new Event("themechange"));
+    }
+    const savedTheme = (() => { try { return localStorage.getItem(themeKey); } catch (e) { return null; } })();
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(savedTheme ? savedTheme === "dark" : prefersDark);
+    $("themeToggleBtn")?.addEventListener("click", () => {
+      const next = !document.documentElement.classList.contains("dark");
+      try { localStorage.setItem(themeKey, next ? "dark" : "light"); } catch (e) {}
+      applyTheme(next);
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

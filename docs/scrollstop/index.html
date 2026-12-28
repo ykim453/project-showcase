@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScrollStop — SNS 과몰입 방지 · DNS/VPN 차단 앱 시연</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes shieldPulse {
+      0% { transform: scale(0.95); opacity: 0.65; }
+      75% { transform: scale(1.22); opacity: 0; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+    .shield-ring {
+      animation: shieldPulse 2.4s ease-out infinite;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+  <meta name="description" content="인스타그램 등 SNS 접속을 차단하는 로컬 DNS/VPN 디지털 디톡스 앱 시연" />
+  <meta property="og:title" content="ScrollStop — SNS 과몰입 방지 DNS/VPN 시연" />
+  <meta property="og:description" content="인스타그램 등 SNS 접속을 차단하는 로컬 DNS/VPN 디지털 디톡스 앱 시연" />
+  <meta property="og:type" content="website" />
+  <style id="standalone-theme">
+    :root {
+      color-scheme: dark;
+      --background: #0B0F17;
+      --card: #141B29;
+      --border: #263147;
+      --foreground: #F3F6FC;
+      --muted-foreground: #93A2BA;
+      --placeholder: #64748B;
+      --primary: #4F8CFF;
+      --primary-foreground: #FFFFFF;
+      --success: #22C55E;
+      --warning: #F59E0B;
+      --error: #EF4444;
+      --chart-1: #60A5FA;
+      --chart-2: #34D399;
+      --chart-3: #FBBF24;
+      --chart-4: #F87171;
+      --chart-5: #A78BFA;
+    }
+    body {
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-0 p-3 sm:p-5">
+  <!-- Intercepted / Blocked App Simulation Modal -->
+  <div id="blockOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-[var(--background)]/95 p-4">
+    <div class="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-center space-y-4 shadow-2xl">
+      <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--error)]/15 text-[var(--error)] border border-[var(--error)]/30">
+        <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9.5 9.5 5 5m0-5-5 5"/>
+        </svg>
+      </div>
+      <div class="space-y-1">
+        <p class="text-xs font-semibold text-[var(--error)]">ScrollStop DNS/VPN 차단됨</p>
+        <h2 id="blockAppTitle" class="text-xl font-bold text-[var(--foreground)]">Instagram 접속 차단</h2>
+        <p id="blockDomainText" class="text-xs font-mono text-[var(--muted-foreground)]">i.instagram.com → 0.0.0.0 (NXDOMAIN)</p>
+      </div>
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2">
+        <p class="text-sm font-semibold text-[var(--foreground)]">정말 지금 확인해야 하나요?</p>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+          습관적인 스크롤 대신 10초만 숨을 고르며 생각해 보세요.<br />
+          오늘 이 앱 열기를 <strong id="blockAttemptCount" class="text-[var(--foreground)] tabular-nums">1</strong>번째 막았어요.
+        </p>
+        <div class="pt-1 space-y-1">
+          <div class="flex justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
+            <span>마인드풀 대기 시간</span>
+            <span id="blockCountdownText">10초</span>
+          </div>
+          <div class="h-2 rounded-full bg-[var(--card)] overflow-hidden">
+            <div id="blockCountdownBar" class="h-full rounded-full bg-[var(--primary)] transition-all duration-300" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button id="blockReturnBtn" class="w-full rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+          닫고 집중 시간으로 돌아가기 (+3분 확보)
+        </button>
+        <button id="blockTempAllowBtn" disabled class="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-2.5 text-xs font-semibold text-[var(--muted-foreground)] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
+          잠시 5분만 허용하기 (대기 중...)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Allowed App Simulation Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden rounded-full border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--foreground)] shadow-lg"></div>
+
+  <div class="mx-auto max-w-6xl space-y-4">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--primary)]/15 text-[var(--primary)]">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-[var(--foreground)]">ScrollStop</h1>
+            <span class="rounded-md bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 text-xs font-medium text-[var(--muted-foreground)]">시연 프로토타입</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">DNS/VPN 기반 SNS 접속 차단 · 디지털 디톡스 · 집중력 향상</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span id="vpnStatusPill" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-semibold text-[var(--success)]">
+          <span class="h-2 w-2 rounded-full bg-[var(--success)]"></span>
+          DNS VPN 보호 중
+        </span>
+        <span id="vpnTimerText" class="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-mono tabular-nums text-[var(--muted-foreground)]">00:00:00</span>
+      </div>
+    </header>
+
+    <!-- App Container -->
+    <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+      <!-- Navigation Tabs -->
+      <nav class="flex overflow-x-auto border-b border-[var(--border)] bg-[var(--background)]/40 px-2 pt-2 gap-1 whitespace-nowrap">
+        <button data-tab="shield" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">보호 대시보드</button>
+        <button data-tab="rules" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">차단 앱 · 도메인</button>
+        <button data-tab="dns" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">DNS/VPN 로그 <span id="dnsLogBadge" class="ml-1 rounded-full border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.5 text-xs tabular-nums">0</span></button>
+        <button data-tab="report" class="tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer">집중 리포트</button>
+      </nav>
+
+      <!-- TAB 1: SHIELD DASHBOARD -->
+      <section id="tab-shield" class="p-4 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Hero VPN Tunnel Switch -->
+          <div class="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-5 flex flex-col items-center justify-center text-center space-y-4">
+            <div class="relative flex h-36 w-36 items-center justify-center">
+              <div id="shieldRing" class="shield-ring absolute inset-0 rounded-full border-2 border-[var(--success)]/50"></div>
+              <button id="toggleVpnBtn" class="relative z-10 flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-[var(--success)] bg-[var(--card)] shadow-md hover:scale-105 transition cursor-pointer">
+                <svg id="shieldBtnIcon" class="h-8 w-8 text-[var(--success)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <path d="m9 12 2 2 4-4"/>
+                </svg>
+                <span id="shieldBtnLabel" class="mt-1 text-xs font-bold text-[var(--success)]">보호 ON</span>
+              </button>
+            </div>
+            <div class="space-y-1">
+              <h2 id="shieldHeadline" class="text-base font-bold text-[var(--foreground)]">로컬 DNS/VPN 필터 활성화됨</h2>
+              <p id="shieldSubtext" class="text-xs text-[var(--muted-foreground)] font-mono">127.0.0.1 · DoH 필터링 · 지연 11ms</p>
+            </div>
+            <!-- Mode Selector -->
+            <div class="w-full grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-1">
+              <button data-mode="normal" class="mode-btn rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer">일반 집중</button>
+              <button data-mode="strict" class="mode-btn rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer">엄격 디톡스</button>
+              <button data-mode="sleep" class="mode-btn rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer">수면 보호</button>
+            </div>
+          </div>
+
+          <!-- Right column: KPIs + Focus Timer + Test App Launcher -->
+          <div class="lg:col-span-7 space-y-4">
+            <!-- KPI Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+                <p class="text-xs text-[var(--muted-foreground)]">오늘 차단 요청</p>
+                <p id="kpiBlocked" class="text-xl font-bold tabular-nums text-[var(--foreground)] mt-0.5">0</p>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+                <p class="text-xs text-[var(--muted-foreground)]">확보한 시간</p>
+                <p id="kpiSaved" class="text-xl font-bold tabular-nums text-[var(--success)] mt-0.5">0분</p>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+                <p class="text-xs text-[var(--muted-foreground)]">연속 디톡스</p>
+                <p class="text-xl font-bold tabular-nums text-[var(--foreground)] mt-0.5">6일</p>
+              </div>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+                <p class="text-xs text-[var(--muted-foreground)]">집중 점수</p>
+                <p id="kpiScore" class="text-xl font-bold tabular-nums text-[var(--primary)] mt-0.5">86</p>
+              </div>
+            </div>
+
+            <!-- Interactive App Launch Test (Demo Highlight) -->
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-[var(--foreground)]">시연: 앱 접속 차단 테스트</h3>
+                  <p class="text-xs text-[var(--muted-foreground)]">아래 앱을 눌러 DNS VPN이 요청을 어떻게 막고 허용하는지 체험해 보세요.</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button data-launch="instagram" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-left hover:border-[var(--primary)] transition cursor-pointer">
+                  <p class="text-sm font-bold text-[var(--foreground)]">Instagram</p>
+                  <p class="text-xs text-[var(--muted-foreground)] font-mono truncate">instagram.com</p>
+                </button>
+                <button data-launch="tiktok" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-left hover:border-[var(--primary)] transition cursor-pointer">
+                  <p class="text-sm font-bold text-[var(--foreground)]">TikTok</p>
+                  <p class="text-xs text-[var(--muted-foreground)] font-mono truncate">tiktok.com</p>
+                </button>
+                <button data-launch="shorts" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-left hover:border-[var(--primary)] transition cursor-pointer">
+                  <p class="text-sm font-bold text-[var(--foreground)]">YT Shorts</p>
+                  <p class="text-xs text-[var(--muted-foreground)] font-mono truncate">shorts.youtube</p>
+                </button>
+                <button data-launch="notion" class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-left hover:border-[var(--success)] transition cursor-pointer">
+                  <p class="text-sm font-bold text-[var(--foreground)]">Notion</p>
+                  <p class="text-xs text-[var(--success)] font-mono truncate">허용됨 · 학습용</p>
+                </button>
+              </div>
+            </div>
+
+            <!-- Focus Session Timer -->
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-[var(--foreground)]">집중 세션 타이머</h3>
+                  <p id="focusStatusDesc" class="text-xs text-[var(--muted-foreground)]">세션 중에는 차단 규칙이 자동으로 엄격 모드로 유지됩니다.</p>
+                </div>
+                <span id="focusTimerDisplay" class="font-mono text-2xl font-bold tabular-nums text-[var(--primary)]">25:00</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex gap-1.5">
+                  <button data-dur="15" class="dur-btn rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer">15분</button>
+                  <button data-dur="25" class="dur-btn rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer">25분</button>
+                  <button data-dur="45" class="dur-btn rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer">45분</button>
+                  <button data-dur="60" class="dur-btn rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer">60분</button>
+                </div>
+                <div class="flex-1"></div>
+                <button id="toggleFocusBtn" class="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs sm:text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+                  집중 시작
+                </button>
+                <button id="resetFocusBtn" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+                  초기화
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: BLOCK RULES & DOMAINS -->
+      <section id="tab-rules" class="hidden p-4 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-[var(--foreground)]">SNS 앱 · 도메인 차단 목록</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">로컬 DNS 터널에서 아래 도메인의 IP 응답을 차단(0.0.0.0)하거나 허용합니다.</p>
+          </div>
+          <span id="blockedAppsSummary" class="rounded-full border border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-semibold tabular-nums">0개 차단 중</span>
+        </div>
+
+        <div id="appRulesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+
+        <!-- Custom Domain Add -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+          <h3 class="text-sm font-bold text-[var(--foreground)]">커스텀 차단 도메인 추가</h3>
+          <form id="customDomainForm" class="flex flex-col sm:flex-row gap-2">
+            <input id="customAppName" maxlength="20" placeholder="서비스 이름 (예: 웹툰)" class="sm:w-44 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:border-[var(--primary)]" required />
+            <input id="customDomainInput" maxlength="60" placeholder="도메인 (예: comic.example.com)" class="flex-1 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm font-mono focus:outline-none focus:border-[var(--primary)]" required />
+            <button type="submit" class="rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer whitespace-nowrap">
+              규칙 추가
+            </button>
+          </form>
+        </div>
+
+        <!-- Schedule Blocking -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+          <h3 class="text-sm font-bold text-[var(--foreground)]">자동 시간표 차단 스케줄</h3>
+          <div id="scheduleList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: LIVE DNS/VPN LOG INSPECTOR -->
+      <section id="tab-dns" class="hidden p-4 sm:p-6 space-y-4">
+        <!-- SVG Architecture Mini Diagram -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[var(--foreground)]">로컬 DNS/VPN 차단 동작 구조</h3>
+            <span class="text-xs text-[var(--muted-foreground)]">기기 내부 루프백 VPN으로 외부 서버 전송 없음</span>
+          </div>
+          <svg viewBox="0 0 720 84" class="w-full h-auto max-h-24">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)"/>
+              </marker>
+            </defs>
+            <rect x="8" y="18" width="142" height="48" rx="10" fill="var(--card)" stroke="var(--border)"/>
+            <text x="79" y="39" text-anchor="middle" font-size="12" font-weight="700" fill="var(--foreground)">SNS 앱 / 브라우저</text>
+            <text x="79" y="55" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">DNS 질의 발생</text>
+
+            <line x1="150" y1="42" x2="188" y2="42" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arr)"/>
+
+            <rect x="192" y="14" width="166" height="56" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="1.5"/>
+            <text x="275" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="var(--primary)">ScrollStop 로컬 VPN</text>
+            <text x="275" y="56" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">실시간 규칙 매칭</text>
+
+            <line x1="358" y1="30" x2="420" y2="24" stroke="var(--error)" stroke-width="1.5" marker-end="url(#arr)"/>
+            <line x1="358" y1="54" x2="420" y2="60" stroke="var(--success)" stroke-width="1.5" marker-end="url(#arr)"/>
+
+            <rect x="424" y="6" width="286" height="32" rx="8" fill="var(--card)" stroke="var(--error)"/>
+            <text x="567" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="var(--error)">차단 목록 일치 → 0.0.0.0 (NXDOMAIN)</text>
+
+            <rect x="424" y="46" width="286" height="32" rx="8" fill="var(--card)" stroke="var(--success)"/>
+            <text x="567" y="66" text-anchor="middle" font-size="12" font-weight="600" fill="var(--success)">허용 도메인 → 암호화 DoH 정상 응답</text>
+          </svg>
+        </div>
+
+        <!-- Log Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-lfilter="all" class="lfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border cursor-pointer">전체</button>
+            <button data-lfilter="blocked" class="lfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border cursor-pointer">차단됨</button>
+            <button data-lfilter="allowed" class="lfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border cursor-pointer">허용됨</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="logSearchInput" placeholder="도메인 검색..." class="w-40 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[var(--primary)]" />
+            <button id="simulateBurstBtn" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:opacity-85 cursor-pointer">+ 샘플 쿼리</button>
+            <button id="clearLogsBtn" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">비우기</button>
+          </div>
+        </div>
+
+        <!-- Log Table -->
+        <div class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--background)]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]">
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap">시각</th>
+                <th class="px-3 py-2.5 font-semibold">요청 도메인</th>
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap">서비스</th>
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap">유형</th>
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap">응답</th>
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap text-right">처리 상태</th>
+              </tr>
+            </thead>
+            <tbody id="dnsLogTableBody" class="divide-y divide-[var(--border)] font-mono"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 4: FOCUS REPORT -->
+      <section id="tab-report" class="hidden p-4 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-8 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-[var(--foreground)]">시간대별 SNS 접속 시도 및 차단 추이</h3>
+                <p class="text-xs text-[var(--muted-foreground)]">오후 10시~자정과 점심시간에 무의식적 접속 시도가 집중됩니다.</p>
+              </div>
+              <span class="rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs font-medium text-[var(--muted-foreground)]">오늘 기준</span>
+            </div>
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3">
+              <canvas id="hourlyChartCanvas" class="w-full h-56 block"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 space-y-3">
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-2">
+              <p class="text-xs font-semibold text-[var(--muted-foreground)]">이번 주 되찾은 집중 시간</p>
+              <p id="reclaimedWeekText" class="text-2xl font-bold text-[var(--success)] tabular-nums">14시간 35분</p>
+              <p class="text-xs text-[var(--muted-foreground)]">종이책 약 2권 또는 가벼운 산책 14회와 비슷한 시간이에요.</p>
+            </div>
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+              <h3 class="text-sm font-bold text-[var(--foreground)]">서비스별 차단 비중</h3>
+              <div id="topBlockedBars" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const INITIAL_RULES = [
+      { id: 'instagram', name: 'Instagram', category: 'SNS · 릴스', domains: ['instagram.com', 'i.instagram.com', 'graph.instagram.com'], blocked: true, attempts: 14 },
+      { id: 'tiktok', name: 'TikTok', category: '숏폼', domains: ['tiktok.com', 'api16.tiktokv.com'], blocked: true, attempts: 9 },
+      { id: 'shorts', name: 'YouTube Shorts', category: '숏폼', domains: ['shorts.youtube.com', 'suggestqueries.youtube.com'], blocked: true, attempts: 11 },
+      { id: 'x', name: 'X (Twitter)', category: 'SNS', domains: ['x.com', 'api.x.com', 'twitter.com'], blocked: true, attempts: 5 },
+      { id: 'threads', name: 'Threads', category: 'SNS', domains: ['threads.net'], blocked: true, attempts: 3 },
+      { id: 'reddit', name: 'Reddit', category: '커뮤니티', domains: ['reddit.com', 'old.reddit.com'], blocked: false, attempts: 1 }
+    ];
+
+    const INITIAL_SCHEDULES = [
+      { id: 's1', name: '오전 몰입 블록', time: '평일 09:00 – 12:00', desc: '엄격 디톡스 자동 전환', enabled: true },
+      { id: 's2', name: '야간 수면 보호', time: '매일 23:00 – 07:00', desc: '모든 SNS 및 숏폼 차단', enabled: true }
+    ];
+
+    const ALLOWED_SAMPLE = [
+      { app: 'Notion', domain: 'api.notion.com' },
+      { app: 'Google Docs', domain: 'docs.google.com' },
+      { app: 'GitHub', domain: 'api.github.com' },
+      { app: '지도', domain: 'map.kakao.com' },
+      { app: '날씨', domain: 'weather.kr' }
+    ];
+
+    const STORAGE_KEY = 'scrollstop_demo_v1';
+    function safeLoad() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return null;
+    }
+    function safeSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          rules: state.rules,
+          schedules: state.schedules,
+          mode: state.mode,
+          savedMinutes: state.savedMinutes
+        }));
+      } catch (e) {}
+    }
+
+    const saved = safeLoad();
+    const state = {
+      activeTab: 'shield',
+      vpnOn: true,
+      vpnStartTs: Date.now() - 1000 * 60 * 18 - 1000 * 24,
+      mode: saved?.mode ?? 'normal',
+      rules: saved?.rules ?? structuredClone(INITIAL_RULES),
+      schedules: saved?.schedules ?? structuredClone(INITIAL_SCHEDULES),
+      savedMinutes: saved?.savedMinutes ?? 128,
+      logs: [],
+      logFilter: 'all',
+      focusDurationMin: 25,
+      focusSecLeft: 25 * 60,
+      focusRunning: false,
+      focusInterval: null,
+      blockCountdownTimer: null,
+      currentBlockedRuleId: null,
+      hourlyData: [4, 2, 1, 0, 0, 1, 3, 5, 4, 3, 6, 8, 9, 4, 5, 4, 6, 7, 8, 9, 11, 13, 10, 6]
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function getColorVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#3b82f6';
+    }
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+    }
+
+    function addDnsLog({ domain, app, qtype = 'A', blocked, latencyMs = 11 }) {
+      state.logs.unshift({
+        ts: nowTimeStr(),
+        domain,
+        app,
+        qtype,
+        blocked,
+        response: blocked ? '0.0.0.0' : `DoH ${latencyMs}ms`
+      });
+      if (state.logs.length > 60) state.logs.pop();
+      $('dnsLogBadge').textContent = String(state.logs.length);
+      if (state.activeTab === 'dns') renderDnsLogs();
+      if (state.activeTab === 'shield') updateKPIs();
+    }
+
+    function seedLogs() {
+      const sample = [
+        { domain: 'i.instagram.com', app: 'Instagram', qtype: 'HTTPS', blocked: true },
+        { domain: 'api.notion.com', app: 'Notion', qtype: 'A', blocked: false, latencyMs: 14 },
+        { domain: 'api16.tiktokv.com', app: 'TikTok', qtype: 'AAAA', blocked: true },
+        { domain: 'docs.google.com', app: 'Google Docs', qtype: 'A', blocked: false, latencyMs: 9 },
+        { domain: 'shorts.youtube.com', app: 'YouTube Shorts', qtype: 'HTTPS', blocked: true },
+        { domain: 'x.com', app: 'X (Twitter)', qtype: 'A', blocked: true }
+      ];
+      sample.reverse().forEach((s) => addDnsLog(s));
+    }
+
+    function updateKPIs() {
+      const totalBlocked = state.rules.reduce((sum, r) => sum + r.attempts, 0);
+      $('kpiBlocked').textContent = String(totalBlocked);
+      $('kpiSaved').textContent = state.savedMinutes >= 60
+        ? `${Math.floor(state.savedMinutes / 60)}시간 ${state.savedMinutes % 60}분`
+        : `${state.savedMinutes}분`;
+      const blockedRuleCount = state.rules.filter((r) => r.blocked).length;
+      const score = state.vpnOn ? Math.min(99, 60 + blockedRuleCount * 6 + (state.mode === 'strict' ? 8 : 0)) : 32;
+      $('kpiScore').textContent = String(score);
+      $('blockedAppsSummary').textContent = `${blockedRuleCount} / ${state.rules.length}개 차단 중`;
+    }
+
+    function updateVpnUI() {
+      const pill = $('vpnStatusPill');
+      const ring = $('shieldRing');
+      const btn = $('toggleVpnBtn');
+      const icon = $('shieldBtnIcon');
+      const label = $('shieldBtnLabel');
+      const head = $('shieldHeadline');
+
+      if (state.vpnOn) {
+        const modeText = state.mode === 'strict' ? '엄격 디톡스' : state.mode === 'sleep' ? '수면 보호' : '일반 집중';
+        pill.innerHTML = `<span class="h-2 w-2 rounded-full bg-[var(--success)]"></span>DNS VPN · ${modeText}`;
+        pill.style.color = 'var(--success)';
+        ring.className = 'shield-ring absolute inset-0 rounded-full border-2 border-[var(--success)]/50';
+        btn.style.borderColor = 'var(--success)';
+        icon.style.color = 'var(--success)';
+        label.textContent = '보호 ON';
+        label.style.color = 'var(--success)';
+        head.textContent = '로컬 DNS/VPN 필터 활성화됨';
+      } else {
+        pill.innerHTML = `<span class="h-2 w-2 rounded-full bg-[var(--muted-foreground)]"></span>보호 일시중지`;
+        pill.style.color = 'var(--muted-foreground)';
+        ring.className = 'absolute inset-0 rounded-full border border-[var(--border)]';
+        btn.style.borderColor = 'var(--border)';
+        icon.style.color = 'var(--muted-foreground)';
+        label.textContent = '보호 OFF';
+        label.style.color = 'var(--muted-foreground)';
+        head.textContent = 'DNS/VPN 보호가 꺼져 있습니다';
+      }
+
+      document.querySelectorAll('.mode-btn').forEach((b) => {
+        const active = b.dataset.mode === state.mode;
+        b.className = `mode-btn rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+            : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+        }`;
+      });
+
+      updateKPIs();
+    }
+
+    function renderRules() {
+      $('appRulesGrid').innerHTML = state.rules.map((r) => `
+        <div class="flex items-center justify-between gap-3 rounded-2xl border ${r.blocked ? 'border-[var(--error)]/40 bg-[var(--error)]/5' : 'border-[var(--border)] bg-[var(--background)]'} p-4 transition">
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-bold text-[var(--foreground)]">${r.name}</span>
+              <span class="rounded px-1.5 py-0.5 text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">${r.category}</span>
+              <span class="text-xs font-semibold ${r.blocked ? 'text-[var(--error)]' : 'text-[var(--success)]'}">${r.blocked ? 'DNS 차단' : '허용'}</span>
+            </div>
+            <p class="text-xs font-mono text-[var(--muted-foreground)] truncate">${r.domains.join(', ')}</p>
+            <p class="text-xs text-[var(--muted-foreground)] tabular-nums">오늘 차단 횟수: <strong class="text-[var(--foreground)]">${r.attempts}회</strong></p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button data-toggle-rule="${r.id}" class="rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              r.blocked
+                ? 'bg-[var(--error)] text-[var(--primary-foreground)]'
+                : 'border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]'
+            }">
+              ${r.blocked ? '차단 중' : '차단하기'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('[data-toggle-rule]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rule = state.rules.find((x) => x.id === btn.dataset.toggleRule);
+          if (!rule) return;
+          if (rule.blocked && state.mode === 'strict' && state.vpnOn) {
+            showToast('엄격 디톡스 모드에서는 차단 해제가 잠겨 있습니다.');
+            return;
+          }
+          rule.blocked = !rule.blocked;
+          safeSave();
+          renderRules();
+          updateKPIs();
+          showToast(`${rule.name}: ${rule.blocked ? 'DNS 차단 규칙 활성화' : '허용 상태로 전환'}`);
+        });
+      });
+
+      $('scheduleList').innerHTML = state.schedules.map((s) => `
+        <label class="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 cursor-pointer">
+          <div>
+            <p class="text-sm font-bold text-[var(--foreground)]">${s.name}</p>
+            <p class="text-xs text-[var(--muted-foreground)]">${s.time} · ${s.desc}</p>
+          </div>
+          <input type="checkbox" data-sched="${s.id}" ${s.enabled ? 'checked' : ''} class="h-4 w-4 accent-[var(--primary)]" />
+        </label>
+      `).join('');
+
+      document.querySelectorAll('[data-sched]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const sc = state.schedules.find((x) => x.id === cb.dataset.sched);
+          if (sc) sc.enabled = cb.checked;
+          safeSave();
+        });
+      });
+    }
+
+    function renderDnsLogs() {
+      document.querySelectorAll('.lfilter-btn').forEach((b) => {
+        const active = b.dataset.lfilter === state.logFilter;
+        b.className = `lfilter-btn rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--muted-foreground)] border-[var(--border)]'
+        }`;
+      });
+
+      const q = $('logSearchInput').value.trim().toLowerCase();
+      const filtered = state.logs.filter((l) => {
+        if (state.logFilter === 'blocked' && !l.blocked) return false;
+        if (state.logFilter === 'allowed' && l.blocked) return false;
+        if (q && !l.domain.toLowerCase().includes(q) && !l.app.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        $('dnsLogTableBody').innerHTML = `<tr><td colspan="6" class="px-3 py-8 text-center font-sans text-xs text-[var(--muted-foreground)]">표시할 DNS 쿼리 로그가 없습니다.</td></tr>`;
+        return;
+      }
+
+      $('dnsLogTableBody').innerHTML = filtered.map((l) => `
+        <tr class="hover:bg-[var(--card)]/70">
+          <td class="px-3 py-2 text-[var(--muted-foreground)] tabular-nums whitespace-nowrap">${l.ts}</td>
+          <td class="px-3 py-2 text-[var(--foreground)]">${l.domain}</td>
+          <td class="px-3 py-2 font-sans text-[var(--muted-foreground)] whitespace-nowrap">${l.app}</td>
+          <td class="px-3 py-2 text-[var(--muted-foreground)] whitespace-nowrap">${l.qtype}</td>
+          <td class="px-3 py-2 whitespace-nowrap ${l.blocked ? 'text-[var(--error)]' : 'text-[var(--success)]'}">${l.response}</td>
+          <td class="px-3 py-2 text-right whitespace-nowrap">
+            <span class="rounded px-2 py-0.5 font-sans font-semibold ${l.blocked ? 'bg-[var(--error)]/15 text-[var(--error)]' : 'bg-[var(--success)]/15 text-[var(--success)]'}">${l.blocked ? 'BLOCKED' : 'ALLOWED'}</span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function drawHourlyChart() {
+      const canvas = $('hourlyChartCanvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 28;
+      const padR = 12;
+      const padT = 14;
+      const padB = 26;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxVal = Math.max(14, ...state.hourlyData);
+
+      const borderCol = getColorVar('--border');
+      const mutedCol = getColorVar('--muted-foreground');
+      const primaryCol = getColorVar('--primary');
+
+      // Horizontal grid lines
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1;
+      [0, 0.5, 1].forEach((f) => {
+        const y = padT + plotH * (1 - f);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillStyle = mutedCol;
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(String(Math.round(maxVal * f)), padL - 6, y + 4);
+      });
+
+      const barGap = 4;
+      const barW = Math.max(4, plotW / state.hourlyData.length - barGap);
+      state.hourlyData.forEach((v, i) => {
+        const x = padL + i * (plotW / state.hourlyData.length) + barGap / 2;
+        const bh = (v / maxVal) * plotH;
+        const y = padT + plotH - bh;
+        ctx.fillStyle = v >= 10 ? getColorVar('--error') : primaryCol;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.roundRect(x, y, barW, bh, [4, 4, 0, 0]);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        if (i % 4 === 0) {
+          ctx.fillStyle = mutedCol;
+          ctx.font = '12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${i}시`, x + barW / 2, h - 6);
+        }
+      });
+    }
+
+    function renderReport() {
+      const sorted = [...state.rules].sort((a, b) => b.attempts - a.attempts).slice(0, 5);
+      const maxAtt = Math.max(1, sorted[0]?.attempts || 1);
+      $('topBlockedBars').innerHTML = sorted.map((r) => `
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="font-semibold text-[var(--foreground)]">${r.name}</span>
+            <span class="font-mono tabular-nums text-[var(--muted-foreground)]">${r.attempts}회</span>
+          </div>
+          <div class="h-2 rounded-full bg-[var(--card)] overflow-hidden">
+            <div class="h-full rounded-full bg-[var(--error)]" style="width: ${Math.round((r.attempts / maxAtt) * 100)}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      const hrs = Math.floor((875 + state.savedMinutes - 128) / 60);
+      const mins = (875 + state.savedMinutes - 128) % 60;
+      $('reclaimedWeekText').textContent = `${hrs}시간 ${mins}분`;
+      drawHourlyChart();
+    }
+
+    // Intercept modal simulation
+    function openBlockOverlay(rule) {
+      state.currentBlockedRuleId = rule.id;
+      rule.attempts += 1;
+      const curHr = new Date().getHours();
+      state.hourlyData[curHr] = (state.hourlyData[curHr] || 0) + 1;
+      addDnsLog({ domain: rule.domains[0], app: rule.name, qtype: 'HTTPS', blocked: true });
+      safeSave();
+      updateKPIs();
+      renderRules();
+
+      $('blockAppTitle').textContent = `${rule.name} 접속 차단됨`;
+      $('blockDomainText').textContent = `${rule.domains[0]} → 0.0.0.0 (NXDOMAIN)`;
+      $('blockAttemptCount').textContent = String(rule.attempts);
+
+      const tempBtn = $('blockTempAllowBtn');
+      const strict = state.mode === 'strict' || state.focusRunning;
+      let sec = 10;
+      $('blockCountdownText').textContent = `${sec}초`;
+      $('blockCountdownBar').style.width = '100%';
+      tempBtn.disabled = true;
+      tempBtn.textContent = strict ? '엄격/집중 모드에서는 임시 허용 불가' : `잠시 5분만 허용하기 (${sec}초 대기)`;
+
+      clearInterval(state.blockCountdownTimer);
+      state.blockCountdownTimer = setInterval(() => {
+        sec -= 1;
+        $('blockCountdownText').textContent = `${Math.max(0, sec)}초`;
+        $('blockCountdownBar').style.width = `${Math.max(0, (sec / 10) * 100)}%`;
+        if (!strict) tempBtn.textContent = sec > 0 ? `잠시 5분만 허용하기 (${sec}초 대기)` : '잠시 5분만 허용하기';
+        if (sec <= 0) {
+          clearInterval(state.blockCountdownTimer);
+          if (!strict) tempBtn.disabled = false;
+        }
+      }, 1000);
+
+      $('blockOverlay').classList.remove('hidden');
+      $('blockOverlay').classList.add('flex');
+    }
+
+    function launchTestApp(appId) {
+      if (appId === 'notion') {
+        addDnsLog({ domain: 'api.notion.com', app: 'Notion', qtype: 'A', blocked: false, latencyMs: 12 });
+        showToast('Notion (학습/생산성 앱)은 정상 허용되어 바로 열렸습니다.');
+        return;
+      }
+      const rule = state.rules.find((r) => r.id === appId);
+      if (!rule) return;
+      if (state.vpnOn && (rule.blocked || state.mode === 'sleep')) {
+        openBlockOverlay(rule);
+      } else {
+        addDnsLog({ domain: rule.domains[0], app: rule.name, qtype: 'A', blocked: false, latencyMs: 18 });
+        showToast(`${rule.name}: 현재 차단 규칙이 꺼져 있어 접속이 허용되었습니다.`);
+      }
+    }
+
+    function updateFocusUI() {
+      const m = String(Math.floor(state.focusSecLeft / 60)).padStart(2, '0');
+      const s = String(state.focusSecLeft % 60).padStart(2, '0');
+      $('focusTimerDisplay').textContent = `${m}:${s}`;
+      $('toggleFocusBtn').textContent = state.focusRunning ? '일시정지' : '집중 시작';
+      $('focusStatusDesc').textContent = state.focusRunning
+        ? '집중 세션 진행 중! 모든 SNS 임시 해제가 잠겨 있습니다.'
+        : '세션 중에는 차단 규칙이 자동으로 엄격 모드로 유지됩니다.';
+
+      document.querySelectorAll('.dur-btn').forEach((b) => {
+        const active = Number(b.dataset.dur) === state.focusDurationMin;
+        b.className = `dur-btn rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+          active
+            ? 'border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]'
+            : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]'
+        }`;
+      });
+    }
+
+    function updateTabs() {
+      ['shield', 'rules', 'dns', 'report'].forEach((t) => {
+        $(`tab-${t}`).classList.toggle('hidden', state.activeTab !== t);
+      });
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        const active = b.dataset.tab === state.activeTab;
+        b.className = `tab-btn rounded-t-lg px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer ${
+          active
+            ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--card)]'
+            : 'border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+        }`;
+      });
+      if (state.activeTab === 'dns') renderDnsLogs();
+      if (state.activeTab === 'report') requestAnimationFrame(renderReport);
+    }
+
+    // Background VPN timer & live DNS packet stream
+    setInterval(() => {
+      if (state.vpnOn) {
+        const sec = Math.floor((Date.now() - state.vpnStartTs) / 1000);
+        const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        $('vpnTimerText').textContent = `${h}:${m}:${s}`;
+      }
+    }, 1000);
+
+    setInterval(() => {
+      if (!state.vpnOn) return;
+      const pickBlocked = Math.random() < 0.55;
+      if (pickBlocked && state.rules.length > 0) {
+        const r = state.rules[Math.floor(Math.random() * state.rules.length)];
+        const d = r.domains[Math.floor(Math.random() * r.domains.length)];
+        addDnsLog({
+          domain: d,
+          app: r.name,
+          qtype: Math.random() < 0.5 ? 'A' : 'HTTPS',
+          blocked: r.blocked || state.mode === 'sleep',
+          latencyMs: 10 + Math.floor(Math.random() * 14)
+        });
+      } else {
+        const a = ALLOWED_SAMPLE[Math.floor(Math.random() * ALLOWED_SAMPLE.length)];
+        addDnsLog({ domain: a.domain, app: a.app, qtype: 'A', blocked: false, latencyMs: 8 + Math.floor(Math.random() * 12) });
+      }
+    }, 3200);
+
+    // Events
+    document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => {
+      state.activeTab = b.dataset.tab;
+      updateTabs();
+    }));
+
+    $('toggleVpnBtn').addEventListener('click', () => {
+      if (state.vpnOn && state.focusRunning) {
+        showToast('집중 세션이 진행 중입니다. 먼저 세션을 멈춰 주세요.');
+        return;
+      }
+      state.vpnOn = !state.vpnOn;
+      if (state.vpnOn) state.vpnStartTs = Date.now();
+      updateVpnUI();
+      showToast(state.vpnOn ? '로컬 DNS/VPN 보호가 켜졌습니다.' : 'DNS/VPN 보호가 일시중지되었습니다.');
+    });
+
+    document.querySelectorAll('.mode-btn').forEach((b) => b.addEventListener('click', () => {
+      state.mode = b.dataset.mode;
+      safeSave();
+      updateVpnUI();
+    }));
+
+    document.querySelectorAll('[data-launch]').forEach((b) => b.addEventListener('click', () => launchTestApp(b.dataset.launch)));
+
+    $('blockReturnBtn').addEventListener('click', () => {
+      clearInterval(state.blockCountdownTimer);
+      state.savedMinutes += 3;
+      safeSave();
+      updateKPIs();
+      $('blockOverlay').classList.add('hidden');
+      $('blockOverlay').classList.remove('flex');
+      showToast('좋은 선택이에요! 집중 시간 3분을 확보했습니다.');
+    });
+
+    $('blockTempAllowBtn').addEventListener('click', () => {
+      clearInterval(state.blockCountdownTimer);
+      const r = state.rules.find((x) => x.id === state.currentBlockedRuleId);
+      if (r) {
+        r.blocked = false;
+        safeSave();
+        renderRules();
+        updateKPIs();
+        showToast(`${r.name}을(를) 임시 허용했습니다. (데모: 언제든 다시 차단 가능)`);
+      }
+      $('blockOverlay').classList.add('hidden');
+      $('blockOverlay').classList.remove('flex');
+    });
+
+    document.querySelectorAll('.dur-btn').forEach((b) => b.addEventListener('click', () => {
+      if (state.focusRunning) return;
+      state.focusDurationMin = Number(b.dataset.dur);
+      state.focusSecLeft = state.focusDurationMin * 60;
+      updateFocusUI();
+    }));
+
+    $('toggleFocusBtn').addEventListener('click', () => {
+      if (state.focusRunning) {
+        state.focusRunning = false;
+        clearInterval(state.focusInterval);
+        updateFocusUI();
+      } else {
+        state.focusRunning = true;
+        state.vpnOn = true;
+        updateVpnUI();
+        updateFocusUI();
+        state.focusInterval = setInterval(() => {
+          state.focusSecLeft -= 1;
+          if (state.focusSecLeft <= 0) {
+            clearInterval(state.focusInterval);
+            state.focusRunning = false;
+            state.savedMinutes += state.focusDurationMin;
+            state.focusSecLeft = state.focusDurationMin * 60;
+            safeSave();
+            updateKPIs();
+            showToast(`집중 세션 완료! ${state.focusDurationMin}분을 온전히 지켰어요.`);
+          }
+          updateFocusUI();
+        }, 1000);
+      }
+    });
+
+    $('resetFocusBtn').addEventListener('click', () => {
+      clearInterval(state.focusInterval);
+      state.focusRunning = false;
+      state.focusSecLeft = state.focusDurationMin * 60;
+      updateFocusUI();
+    });
+
+    $('customDomainForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('customAppName').value.trim();
+      const domain = $('customDomainInput').value.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+      if (!name || !domain) return;
+      state.rules.unshift({
+        id: 'c_' + Date.now(),
+        name,
+        category: '커스텀',
+        domains: [domain],
+        blocked: true,
+        attempts: 0
+      });
+      $('customAppName').value = '';
+      $('customDomainInput').value = '';
+      safeSave();
+      renderRules();
+      updateKPIs();
+      addDnsLog({ domain, app: name, qtype: 'A', blocked: true });
+      showToast(`'${domain}' 차단 규칙이 즉시 적용되었습니다.`);
+    });
+
+    document.querySelectorAll('.lfilter-btn').forEach((b) => b.addEventListener('click', () => {
+      state.logFilter = b.dataset.lfilter;
+      renderDnsLogs();
+    }));
+
+    $('logSearchInput').addEventListener('input', renderDnsLogs);
+    $('simulateBurstBtn').addEventListener('click', () => {
+      addDnsLog({ domain: 'i.instagram.com', app: 'Instagram', qtype: 'HTTPS', blocked: true });
+      addDnsLog({ domain: 'api.github.com', app: 'GitHub', qtype: 'A', blocked: false, latencyMs: 11 });
+      addDnsLog({ domain: 'shorts.youtube.com', app: 'YouTube Shorts', qtype: 'HTTPS', blocked: true });
+    });
+    $('clearLogsBtn').addEventListener('click', () => {
+      state.logs = [];
+      $('dnsLogBadge').textContent = '0';
+      renderDnsLogs();
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.activeTab === 'report') drawHourlyChart();
+    });
+    window.addEventListener('themechange', () => {
+      if (state.activeTab === 'report') drawHourlyChart();
+    });
+
+    seedLogs();
+    updateVpnUI();
+    renderRules();
+    updateFocusUI();
+    updateTabs();
+  </script>
+</body>
+</html>

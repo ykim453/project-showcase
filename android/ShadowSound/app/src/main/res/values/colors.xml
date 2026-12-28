@@ -1,0 +1,12 @@
+<resources>
+    <color name="bg_primary">#0B0F17</color>
+    <color name="bg_card">#141B29</color>
+    <color name="bg_elevated">#1C2536</color>
+    <color name="border_subtle">#263147</color>
+    <color name="text_primary">#F3F6FC</color>
+    <color name="text_muted">#93A2BA</color>
+    <color name="accent_blue">#4F8CFF</color>
+    <color name="status_safe">#22C55E</color>
+    <color name="status_warn">#F59E0B</color>
+    <color name="status_danger">#EF4444</color>
+</resources>
