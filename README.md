@@ -14,10 +14,12 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-CDN-06B6D4?logo=tailwindcss&logoColor=white)
 ![GitHub Pages](https://img.shields.io/badge/GitHub_Pages-Live-222222?logo=github&logoColor=white)
 
-<p align="center">
-  <img src="./screenshot/ps-portal.png" width="49%" alt="통합 쇼케이스 포털" />
-  <img src="./screenshot/ps-shadow-sound.png" width="48%" alt="Shadow Sound 웹 시연" />
-</p>
+---
+
+## 🎬 핵심 기능 시연
+
+### Shadow Sound · 빛나길 · ScrollStop 웹 시연 & Android APK 통합 포털
+![Project Showcase 3종 앱 시연](./docs/gifs/01-android-showcase.gif)
 
 ---
 
