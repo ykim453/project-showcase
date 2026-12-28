@@ -5,6 +5,7 @@
 **/.idea/
 **/*.iml
 *.apk
+!docs/downloads/*.apk
 *.aab
 *.keystore
 *.jks

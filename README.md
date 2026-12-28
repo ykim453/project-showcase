@@ -9,8 +9,8 @@
 - **ScrollStop (SNS 과몰입 방지 앱)**: https://ykim453.github.io/project-showcase/scrollstop/
 
 ## 실제 Android APK 다운로드 (`v1.0.0`)
-- [ShadowSound-v1.0.0-debug.apk (18 MB)](https://github.com/ykim453/project-showcase/releases/download/v1.0.0/ShadowSound-v1.0.0-debug.apk) — MediaPipe YAMNet 온디바이스 AI 위험 소리 감지(`yamnet.tflite` 내장) + 진동·플래시·도움 요청 카드
-- [ScrollStop-v1.0.0-debug.apk (5.6 MB)](https://github.com/ykim453/project-showcase/releases/download/v1.0.0/ScrollStop-v1.0.0-debug.apk) — Android `VpnService` 로컬 DNS 필터(`NXDOMAIN` 실제 차단) + 실시간 쿼리 로그 + 집중 타이머
+- [ShadowSound-v1.0.0-debug.apk (18 MB)](https://ykim453.github.io/project-showcase/downloads/ShadowSound-v1.0.0-debug.apk) — MediaPipe YAMNet 온디바이스 AI 위험 소리 감지(`yamnet.tflite` 내장) + 진동·플래시·도움 요청 카드
+- [ScrollStop-v1.0.0-debug.apk (5.6 MB)](https://ykim453.github.io/project-showcase/downloads/ScrollStop-v1.0.0-debug.apk) — Android `VpnService` 로컬 DNS 필터(`NXDOMAIN` 실제 차단) + 실시간 쿼리 로그 + 집중 타이머
 
 ## 저장소 구조
 ```text
